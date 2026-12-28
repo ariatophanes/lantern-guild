@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Гильдия последнего фонаря</title>
+<meta name="claude:search" content="Пиксельная idle RPG на русском: игрок управляет гильдией героев, отправляет отряды в автоматические бои, решает судьбу героев в двухстах текстовых историях, куёт снаряжение и варит элементы на столе, как в алхимии. 20 элементов, 210 классов из двух элементов, 34 тайных класса, законы и странные вещи складываются в сборки, у врагов есть умения и слабые места.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=Handjet:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Последний фонарь</h1>
+  <div id="coin"></div>
+  <button id="book" data-a="tab" data-v="book">Книга</button>
+  <button id="menu" data-a="open" data-v="settings">Меню</button>
+</header>
+<main>
+  <section id="field" aria-label="Поход">
+    <div id="zones"></div>
+    <canvas id="scene" role="img" aria-label="Бой отряда"></canvas>
+    <div id="info"></div>
+  </section>
+  <section id="panel"></section>
+</main>
+<nav id="tabs" aria-label="Разделы"></nav>
+<dialog id="dlg"><div id="box"></div></dialog>
+<div id="done" hidden></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<script src="data.js"></script>
+<script src="lore.js"></script>
+<script src="parts.js"></script>
+<script src="classes.js"></script>
+<script src="quests.js"></script>
+<script src="traits.js"></script>
+<script src="laws.js"></script>
+<script src="jobs.js"></script>
+<script src="nature.js"></script>
+<script src="places.js"></script>
+<script src="curse.js"></script>
+<script src="effects.js"></script>
+<script src="brew.js"></script>
+<script src="alchemy.js"></script>
+<script src="sky.js"></script>
+<script src="dreams.js"></script>
+<script src="tales.js"></script>
+<script src="events.js"></script>
+<script src="stories1.js"></script>
+<script src="stories2.js"></script>
+<script src="engine.js"></script>
+<script src="look.js"></script>
+<script src="art.js"></script>
+<script src="sprites.js"></script>
+<script src="audio.js"></script>
+<script src="pixel.js"></script>
+<script src="scene.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
