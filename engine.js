@@ -10,11 +10,24 @@ const Game = (() => {
   // Что когда появляется. Новичок видит поход, героев, кузню, склад, таверну и заказы; остальное приходит, когда пригодится
   const GATES = { mix: () => false, quests: s => s.tot.waves >= 6 || s.tot.time >= 120, map: s => s.tot.waves >= 9 || s.tot.time >= 180 || s.tavern.length > 0 && s.heroes.length >= 1 + s.up.barracks, shop: s => s.tot.time >= 900 || Object.keys(s.zones).length > 1, dreams: s => s.tot.time >= 1500 };
   const gate = k => !!s.fl['g_' + k];
-  // Лавка редкостей: шесть случайных товаров, меняются раз в пять минут игры
+  // Чего не хватает для дела: улучшения надетых вещей и новые вещи, которые кому-то из героев подойдут и сделают его сильнее.
+  // Только материалы открытых земель и только если хватит одной партии. Возвращает [материал, сколько не хватает]
+  const WANT_MAX = 40;
+  function wantMat(mats, tier) {
+    const rs = []; for (const h of s.heroes) for (const k in h.eq) { const u = D.upg(h.eq[k]); if (u) rs.push([u.mats]); }
+    for (const x of Object.values(D.items)) if (x.kind === 'gear' && x.rec && !x.rare && !x.cursed && x.tier <= tier && x.tier >= tier - 1 && !has(x.id)) rs.push([x.rec, x.id]);
+    while (rs.length) {
+      const [rec, it] = rs.splice(Math.floor(R() * rs.length), 1)[0], l = Object.keys(rec).filter(m => has(m) < rec[m] && mats.includes(m) && rec[m] - has(m) <= WANT_MAX);
+      if (l.length && (!it || s.heroes.some(h => fits(h, it) && gain(h, it) > 0))) { const m = l[Math.floor(R() * l.length)]; return [m, rec[m] - has(m)]; }
+    }
+    return null;
+  }
+  // Лавка редкостей: шесть случайных товаров, меняются раз в пять минут игры. В половине завозов одна партия материала нужна для крафта
   function restock() {
     const zs = Object.keys(s.zones).filter(z => !D.zones[z].raid), tier = D.maxTier(s), l = [], pick = a => a[Math.floor(R() * a.length)], k = .8 + R() * .5;
     const mats = [...new Set(zs.flatMap(z => [...D.zones[z].forage, ...D.zones[z].pool.flatMap(x => D.enemies[x[0]].drops.map(q => q[0]))]))].filter(m => D.items[m].kind === 'mat' && !D.items[m].quest);
-    for (let i = 0; i < 2; i++) { const m = pick(mats), n = 8 + Math.floor(R() * 20); if (!l.some(x => x.it === m)) l.push({ k: 'item', it: m, n, c: Math.ceil(D.items[m].price * n * 3.5 * k * (1 - up('changer') * .08)), was: D.items[m].price * n * 5 }); }
+    const want = R() < .5 ? wantMat(mats, tier) : null;
+    for (let i = 0; i < 2; i++) { const w = i ? null : want, m = w ? w[0] : pick(mats), n = Math.max(w ? w[1] : 0, 8 + Math.floor(R() * 20)); if (!l.some(x => x.it === m)) l.push({ k: 'item', it: m, n, c: Math.ceil(D.items[m].price * n * 3.5 * k * (1 - up('changer') * .08)), was: D.items[m].price * n * 5 }); }
     const gear = Object.values(D.items).filter(x => x.kind === 'gear' && x.rec && !x.rare && !x.cursed && x.tier <= tier && x.tier >= tier - 1 && !Object.keys(x.rec).some(m => D.items[m].quest)); if (gear.length) { const g = pick(gear); l.push({ k: 'item', it: g.id, n: 1, c: Math.round(g.price * 2.6 * k) }); }
     
     if (R() < .45) { const cs = Object.values(D.items).filter(x => x.cursed && x.tier <= tier + 1); const c = pick(cs); l.push({ k: 'item', it: c.id, n: 1, c: Math.round(c.price * 2 * k) }); }
