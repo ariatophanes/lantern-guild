@@ -67,7 +67,7 @@ best('lg_sun', 'Фонарь затмения', 'n', '', 6, { atk: 50, light: 60
 
 // ---------- враги ----------
 // свойства: anti слова через пробел (см. D.anti), rule правило босса, regen доля здоровья за ход, night сильнее во тьме, fly, ranged, magic, first ходит первым, inv неуязвим
-const E = (k, name, hp, atk, def, mdef, dex, o = {}, text = '') => D.enemies[k] = { name, hp, atk, def, mdef, dex, xp: Math.round(hp * (o.boss ? .5 : .27)), coin: Math.round(hp / (o.boss ? 5 : 26)), spr: 'wisp', col: ['#6a5a4a', '#c9b79f', '#ffcf5c'], drops: [], el: [], dust: 0, weak: [], hard: [], skills: [], text, ...o };
+const E = (k, name, hp, atk, def, mdef, dex, o = {}, text = '') => D.enemies[k] = { name, hp, atk, def, mdef, dex, xp: Math.round(hp * (o.boss ? .5 : .27)), coin: Math.round(hp / (o.boss ? 5 : 26)), spr: 'wisp', col: ['#6a5a4a', '#c9b79f', '#ffcf5c'], drops: [], weak: [], hard: [], skills: [], text, ...o };
 const sk = (name, text, o) => ({ name, text, n: 1, ...o });
 Object.assign(D.anti, {
   regen: ['Заживает', 'Каждый ход возвращает часть здоровья. Слабые удары он просто перележит.'],

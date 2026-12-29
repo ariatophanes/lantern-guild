@@ -36,14 +36,8 @@ Object.assign(D.passives, {
   kin: v => `Помощники и звери бьют на ${P(v)} сильнее`,
   stay: v => `Помощники остаются на ${Math.round(v)} хода дольше`,
 });
-// Законы: на 10 и 15 уровнях герой учит закон любого элемента
-D.laws = {
-  steel: ['Рваная рана', { critbleed: .35 }], aim: ['Лишняя меткость', { crit: .1, critover: 2.5 }], arcane: ['Круговорот', { manast: 2 }], shadow: ['Шаг в сторону', { dodge: .1, dodgecrit: 1 }],
-  fire: ['Пожар', { spread: 1 }], light: ['Через край', { over: .8 }], beast: ['Стая', { pet: .3, pack: .5 }], venom: ['Доза', { stack: 3 }], song: ['Общий котёл', { share: .3 }], stone: ['Гора', { defatk: .6 }],
-  storm: ['Ещё раз', { repeat: .22 }], death: ['Падальщик', { each: .15 }], many: ['Дробь', { split: 1 }], grav: ['Масса', { hpatk: .05 }], ice: ['Вечный лёд', { frost: .35 }], blood: ['Жажда', { dotleech: .5 }],
-  chains: ['Одной цепью', { guard: .3 }], time: ['Вечность', { dur: 3 }], mirror: ['Обратная сторона', { reflect: .3, twinhit: .2 }], gold: ['Золотое правило', { golden: .06 }], pact: ['Свита', { kin: .5, stay: 2 }],
-};
-for (const e in D.laws) { const [name, law] = D.laws[e]; D.laws[e] = { e, name, law, text: Object.keys(law).map(k => D.passives[k](law[k])) }; }
+// Свойства узлов дерева классов: их добавляет jobs.js
+D.laws = {};
 
 D.lawKeys = new Set(Object.keys(D.passives).filter(k => !['tough', 'threat', 'night', 'traps', 'mend', 'leech', 'light', 'aura', 'mana', 'crit', 'flurry', 'pet'].includes(k)));
 

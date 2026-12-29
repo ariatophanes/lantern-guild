@@ -22,7 +22,7 @@ const Scene = (() => {
   function addSide(list, side, pop) {
     if (!list.length) return; const sp = spots(list, side);
     list.forEach((u, i) => { const spr = side ? Art.ofFoe(u.key) : heroPic(u);
-      V.set(u.u, { u: u.u, id: u.id, key: u.key, side, spr, x: sp[i][0], y: sp[i][1], x0: sp[i][0], y0: sp[i][1], vis: 1, lift: 1, hp: u.hp, sh: u.hp, hpm: u.hpm, mp: u.mp, cost: u.cost || 50, mana: u.a && u.a.mana, st: Object.keys(u.st), sd: { ...u.st }, ward: u.ward || 0, wm: u.ward || 0, fly: u.fly, boss: u.boss, s: spr.k * (u.boss ? 1.9 : 1.1) * (u.size || 1), ox: 0, oy: 0, fl: 0, a: pop ? 0 : 1, ph: Math.random() * 6, el: side ? '' : D.parse(u.cls).es[0], name: u.name, rank: side ? 1 : heroRank(u), down: u.hp <= 0 }); });
+      V.set(u.u, { u: u.u, id: u.id, key: u.key, side, spr, x: sp[i][0], y: sp[i][1], x0: sp[i][0], y0: sp[i][1], vis: 1, lift: 1, hp: u.hp, sh: u.hp, hpm: u.hpm, mp: u.mp, cost: u.cost || 50, mana: u.a && u.a.mana, st: Object.keys(u.st), sd: { ...u.st }, ward: u.ward || 0, wm: u.ward || 0, fly: u.fly, boss: u.boss, s: spr.k * (u.boss ? 1.9 : 1.1) * (u.size || 1), ox: 0, oy: 0, fl: 0, a: pop ? 0 : 1, ph: Math.random() * 6, el: side ? '' : u.cls, name: u.name, rank: side ? 1 : heroRank(u), down: u.hp <= 0 }); });
   }
   function rebuild(pop) { V.clear(); const p = Game.party(z); if (!p) return; addSide(p.units, 0, false); addSide(p.foes, 1, pop); }
   let sky = '', drip = 0;
@@ -120,7 +120,6 @@ const Scene = (() => {
   function apply(e, by) {
     const v = V.get(e.d);
     if (e.e === 'loot') return lootFx(e);
-    if (e.e === 'elem') { const [x, y] = v ? mid(v) : [W / 2 + 40, 100]; num.push({ x, y: y - 6, txt: `+${e.n} ${D.ess[e.el].name}`, el: e.el, col: D.ess[e.el].col, t: -.2, slow: 1 }); return Sound.fx('rare'); }
     if (e.e === 'trick') { const q = V.get(e.a); if (q) { const [x, y] = mid(q); num.push({ x, y: y - 14, txt: e.name, col: '#ffb39a', t: -.2, small: 1 }); if (e.fx) paint(.5, u => X.nova(u, x, y, .8, D.ess[e.fx].col, '#fff')); } return; }
     if (e.e === 'more') { const q = V.get(e.a); if (q) number(q, 'Ещё раз!', '#7fd8ff'); return; }
     if (e.e === 'call') { const l = [...V.values()].filter(q => q.side), free = [[108, 124], [108, 184], [84, 108], [30, 184]].map(([a, b]) => [W / 2 + a, b]).find(([a, b]) => !l.some(q => !q.down && Math.hypot(q.x - a, q.y - b) < 26)) || [W / 2 + 100, 150]; addSide([e.unit], 1, true); const q = V.get(e.unit.u); q.x = q.x0 = Math.min(W - 14, free[0]); q.y = q.y0 = free[1]; smoke(q.x, q.y - 12, 8); return Sound.fx('blink'); }

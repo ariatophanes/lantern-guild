@@ -212,7 +212,7 @@ odd('seedp', 'Живое семя', 'n', 3, { hp: 70 }, { dotleech: .25, share: 
 odd('bellc', 'Колокольчик зазывалы', 'n', 4, { hp: 80, mana: 1 }, { kin: .5, stay: 2 }, { bronze: 14, silver: 20, pearl: 1 }, 2700, ['flashy'], 'Звенит, и на поле боя становится тесно.');
 // Чем умение считается для слабостей врагов: свойство умения даёт стихию
 D.elOf = { burn: 'fire', chill: 'ice', poison: 'venom', shock: 'storm', chain: 'storm', bleed: 'steel', mend: 'light', raise: 'death', drain: 'death', pet: 'beast', root: 'beast', mass: 'stone', rage: 'blood', link: 'chains', late: 'time', twin: 'mirror', luck: 'gold', veil: 'shadow', blink: 'shadow', pierce: 'aim', mark: 'aim', echo: 'song', pull: 'grav', charge: 'arcane' };
-D.essOpen = () => true;
+
 // Защита врагов: на каждую сильную сборку где-то есть тот, кому она не страшна
 D.anti = {
   steady: ['Стойкий', 'Не пропускает ход: оглушение, узы, холод и морок на него не действуют.'],
@@ -238,8 +238,9 @@ for (const [k, r] of Object.entries({ oak: 'grow', worm: 'shuffle', warden: 'sto
 // Порядок открытия: первые пять доступны сразу, дальше по цепочке
 D.jobStart = ['warrior', 'archer', 'mage', 'thief', 'cleric'];
 D.jobChain = ['tank', 'monk', 'gunner', 'sword', 'jester', 'seer', 'killer', 'engineer', 'dryad', 'druid', 'necro', 'witch', 'lord'];
-D.jobOpen = (id, s) => D.jobStart.includes(id) || !!(s.cl || {})[id];
-D.jobNeed = id => { const i = D.jobChain.indexOf(id); return i < 0 ? [] : i === 0 ? D.jobStart : [D.jobChain[i - 1]]; }; // кого надо довести до 5 уровня
+D.jobOpen = (id, s) => D.jobStart.includes(id) || D.jobChain.indexOf(id) < ((s.up || {}).recruit || 0);
+// новые классы зовёт Вербовщик на карте гильдии: уровень за уровнем, по порядку. 10000 медных это один золотой
+D.up.recruit = { name: 'Вербовщик', text: 'Знает людей, которые к новичкам не ходят. За хорошие деньги приведёт.', costs: [20000, 40000, 75000, 140000, 270000, 500000, 950000, 1800000, 3400000, 6500000, 12000000, 23000000, 44000000], max: D.jobChain.length, eff: 'новый класс в таверне', at: [62, 9], from: ['tavern', 1] };
 
 // Каждый класс и каждый узел дерева заведён как элемент: так его понимают умение, законы и окна
 const reg = (id, o, lvl) => { E[id] = { name: o.name, adj: o.name, line: o.line, cls: o.name, col: o.col, pas: o.S || {}, lore: o.lore || o.text, sk: o.sk, ic: o.ic, node: lvl, craft: 0 }; D.parts[id] = o.P || {}; const law = o.L || {}; D.laws[id] = { e: id, name: o.name, law, text: [o.text] }; D.gen[id] = o.name; N[id] = o; };
@@ -257,8 +258,4 @@ D.jobOf = (id, laws = []) => { const key = id + '|' + laws.join(','); if (memo[k
   if (j.basic !== 1) pas.basic = j.basic;
   const c = { id, job: j, tier: 1, line: j.line, parts: { p: id, es: [id], tier: 1 }, pas, name: sp ? sp.name : j.name, lore: j.lore, sk: sp ? sp.sk : j.sk, nodes: [j, ...laws.map(x => N[x]).filter(Boolean)] };
   c.skill = D.skill(c, laws, 1 + laws.length); return memo[key] = c; };
-// задания на открытие классов
-const lv5 = id => s => (s.cl5 || {})[id] ? 1 : 0;
-D.jobChain.forEach((id, i) => { const need = D.jobNeed(id), j = J[id];
-  D.quests.push({ id: 'cl_' + id, cl: id, name: `Новый класс: ${j.name}`, text: i === 0 ? 'Доведи до 5 уровня Воина, Лучника, Волшебника, Вора и Клерика' : `Доведи до 5 уровня героя класса ${J[need[0]].name}`, need: need.length, val: s => need.reduce((a, x) => a + lv5(x)(s), 0), give: { cl: id }, who: 'Хозяйка таверны', tale: i === 0 ? 'Покажите, что у вас можно задержаться дольше одной драки, и о вас заговорят.' : `Есть у меня знакомые, но к новичкам они не ходят. Пусть сперва ваш ${J[need[0]].name.toLowerCase()} себя покажет.`, thanks: `Я замолвила слово. ${j.name}: ${j.about[0].toLowerCase() + j.about.slice(1)}`, after: i ? ['cl_' + D.jobChain[i - 1]] : [] }); });
 }
