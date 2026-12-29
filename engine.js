@@ -8,7 +8,7 @@ const Game = (() => {
   const bus = []; // сообщения для интерфейса: {k, ...}
   const say = (k, o) => { if (!quiet) bus.push({ k, ...o }); };
   // Что когда появляется. Новичок видит поход, героев, кузню, склад, таверну и заказы; остальное приходит, когда пригодится
-  const GATES = { mix: () => false, quests: s => s.tot.waves >= 6 || s.tot.time >= 120, map: s => s.wel >= 1 || s.tot.waves >= 9 || s.tot.time >= 180, shop: s => s.tot.time >= 900 || Object.keys(s.zones).length > 1, dreams: s => s.tot.time >= 1500 };
+  const GATES = { mix: () => false, quests: s => s.tot.waves >= 6 || s.tot.time >= 120, map: s => s.tot.waves >= 9 || s.tot.time >= 180 || s.tavern.length > 0 && s.heroes.length >= 1 + s.up.barracks, shop: s => s.tot.time >= 900 || Object.keys(s.zones).length > 1, dreams: s => s.tot.time >= 1500 };
   const gate = k => !!s.fl['g_' + k];
   // Лавка редкостей: шесть случайных товаров, меняются раз в пять минут игры
   function restock() {
@@ -141,7 +141,7 @@ const Game = (() => {
   function foeUnit(key, m, z) {
     let e = D.enemies[key]; if (e.place) { const b = D.enemies[D.zones[z].boss]; e = { ...e, hp: b.hp * e.hp * 1.2, atk: b.atk * e.atk * 1.1, def: b.def * e.def, mdef: b.mdef * e.mdef, dex: b.dex + 4 }; } // хозяин тайного места равен боссу той земли, откуда пришли
     return { u: uid++, side: 1, key, name: e.name, hpm: Math.round(e.hp * m), hp: Math.round(e.hp * m), mp: 0, fly: e.fly, flee: e.flee, turns: 0, boss: e.boss, st: {}, sks: e.skills, L: {}, fx: 0,
-      inv: e.inv, p: { onhit: e.onhit && [e.onhit], night: e.night }, ward: 0, a: { atk: e.atk * m, def: e.def, mdef: e.mdef, dex: e.dex, crit: .05, critMul: 1.5, acc: 0, dodge: 0, mana: e.boss ? 17 : e.skills && e.skills.some(q => !q.sky) ? 10 + Math.floor(R() * 4) : 0, threat: 1, light: 0, heal: 1, regen: e.regen || 0, first: e.first ? 1 : 0, leech: e.leech || 0, flat: 0, ranged: e.ranged, magic: e.magic } };
+      inv: e.inv, p: { onhit: e.onhit && [e.onhit], night: e.night }, ward: 0, a: { atk: e.atk * m * (D.zones[z].bite || 1), def: e.def, mdef: e.mdef, dex: e.dex, crit: .05, critMul: 1.5, acc: 0, dodge: 0, mana: e.boss ? 17 : e.skills && e.skills.some(q => !q.sky) ? 10 + Math.floor(R() * 4) : 0, threat: 1, light: 0, heal: 1, regen: e.regen || 0, first: e.first ? 1 : 0, leech: e.leech || 0, flat: 0, ranged: e.ranged, magic: e.magic } };
   }
   const P = z => s.parties[z], party = z => s.parties[z];
   const alive = a => a.filter(x => x.hp > 0);
@@ -151,7 +151,7 @@ const Game = (() => {
   function send(z, ids) {
     ids.forEach(id => { const o = where(id); if (o) recall(o, id); });
     const old = P(z);
-    s.parties[z] = { z, ids: ids.slice(0, D.zones[z].size), wave: old ? done(old) : 0, chest: old ? old.chest : {}, coin: old ? old.coin : 0, buf: old && old.buf, next: old && old.next, rep: {}, repT: 0, log: [], units: [], foes: [], q: [], phase: 'walk', t: 0, dl: WALK }; if (up('kitchen')) { const b = s.parties[z].buf = s.parties[z].buf || {}; b.swift = Math.max(b.swift || 0, up('kitchen') * 2); }
+    s.parties[z] = { z, ids: ids.slice(0, psize(z)), wave: old ? done(old) : 0, chest: old ? old.chest : {}, coin: old ? old.coin : 0, buf: old && old.buf, next: old && old.next, rep: {}, repT: 0, log: [], units: [], foes: [], q: [], phase: 'walk', t: 0, dl: WALK }; if (up('kitchen')) { const b = s.parties[z].buf = s.parties[z].buf || {}; b.swift = Math.max(b.swift || 0, up('kitchen') * 2); }
     if (D.zones[z].raid) s.parties[z].wave = 0;
     muster(P(z)); log(P(z), 'sys', 'Отряд вышел в путь.');
     ev(P(z), { e: 'reset' });
@@ -760,7 +760,7 @@ const Game = (() => {
     if (k.ward) for (const x of own) { x.ward = Math.max(x.ward || 0, Math.round(x.hpm * k.ward)); ev(p, { e: 'ward', d: x.u, v: x.ward }); }
     if (k.heal) for (const x of own) heal(p, a, x, x.hpm * k.heal);
     if (k.call && !a.side) { mkPet(p, a, 'wolf', { max: 9 }); mkPet(p, a, 'wolf', { max: 9 }); }
-    else if (k.call && alive(p.foes).length < 4) { const u = foeUnit(k.call, p.m || 1); u.minion = 1; p.foes.push(u); ev(p, { e: 'call', unit: { ...u, st: {} } }); }
+    else if (k.call && alive(p.foes).length < 4) { const u = foeUnit(k.call, p.m || 1, p.z); u.minion = 1; p.foes.push(u); ev(p, { e: 'call', unit: { ...u, st: {} } }); }
     if (!k.mul) return; const en = alive(a.side ? p.units : p.foes), ts = k.n >= en.length ? en : en.sort(() => R() - .5).slice(0, k.n);
     const wide = a.side && ts.length > 1; if (wide) for (const x of p.units) if (x.hp > 0) for (const m of (x.mob || []).slice()) petHit(p, a, x, m, k.mul * .4); // удар по площади задевает и существ
     for (const t of ts) { if (a.side && !t.side && t.L.parry && !t.parried && t.hp > 0) { t.parried = 1; log(p, 'skill', `${t.name} возвращает удар.`); hit(p, t, a, k.mul, { w: 'counter', sure: 1, reach: 1 }); continue; } hit(p, a, t, k.mul * (a.side ? 1 : 1.2), { st: k.st, w: 'skill', reach: 1, fx: k.fx, nopet: wide }); }
@@ -916,6 +916,7 @@ const Game = (() => {
 
   // ---------- штаб ----------
   const upCost = k => D.up[k].costs ? D.up[k].costs[up(k)] || 1e12 : Math.round(D.up[k].base * Math.pow(D.up[k].k, up(k)));
+  const psize = z => Math.min(8, 1 + (s.up.squad || 0) + (D.zones[z].raid ? 1 : 0)); // мест в составе: одно на старте, плац добавляет по одному, в рейд идёт на одного больше
   const slots = () => 1 + s.up.barracks, tavCap = () => 2 + s.up.tavern, tavTime = () => 420 * Math.pow(.85, s.up.tavern);
   const invCap = () => 25 + s.up.storage * 5, benches = () => 2 + s.up.bench + Math.min(up('apprentice'), s.jobs.filter(j => j.up).length), craftSpeed = () => 1 + s.up.forge * .15;
   const upOpen = k => { const f = D.up[k].from; return !f || up(f[0]) >= f[1] && upOpen(f[0]) || up(k) > 0; };
@@ -926,7 +927,7 @@ const Game = (() => {
   function pickClass(id) { if (!D.jobChain.includes(id) || D.jobOpen(id, s) || !D.jobPicks(s)) return false; (s.cls = s.cls || []).push(id); const h = newHero(id); h.lv = 1 + up('rooms') + up('mentor') * 2; s.tavern.unshift(h); if (s.tavern.length > tavCap()) s.tavern.pop(); return true; } // класс выбирает игрок: под ту землю, где застрял
   function tickBuilds(dt) { for (const k in s.builds || {}) { const b = s.builds[k]; b.left -= dt; if (b.left <= 0) { delete s.builds[k]; built(k); } } }
   function join(id) { // новый герой сразу идёт в отряд, где есть место
-    const z = D.zoneOrder.filter(k => s.parties[k] && !D.zones[k].raid).reverse().find(k => P(k).ids.length && P(k).ids.length < D.zones[k].size); if (!z) return ''; send(z, [...P(z).ids, id]); s.teams[z] = P(z).ids.slice(); return z;
+    const z = D.zoneOrder.filter(k => s.parties[k] && !D.zones[k].raid).reverse().find(k => P(k).ids.length && P(k).ids.length < psize(k)); if (!z) return ''; send(z, [...P(z).ids, id]); s.teams[z] = P(z).ids.slice(); return z;
   }
   // Цена найма: чем больше гильдия, тем дороже. Хорошие черты и редкий класс поднимают цену, плохие сбивают
   function hireCost(h) { const q = (h.tr || []).reduce((a, t) => a + ({ good: .25, bad: -.15, mixed: .08 }[D.traits[t].kind] || 0), 1) + (h.lv - 1) * .1; return Math.max(5, Math.round(15 * Math.pow(s.heroes.length, 1.5) * Math.max(.5, q) * (D.jobs[h.cls] ? D.jobs[h.cls].hire : 1) / 5) * 5); }
@@ -942,8 +943,10 @@ const Game = (() => {
   function forecast(z) { const p = P(z); if (!p || !up('observ') || p.place || p.z === D.zoneOrder[0]) return []; const c = { rain: 0, heat: 0, ...D.skyZone[p.z] }; if (!(c.rain + c.heat)) return []; p.skyX = p.skyX || []; while (p.skyX.length < 5) p.skyX.push(R()); return p.skyX.slice(0, up('observ')).map(x => x < c.rain ? 'rain' : x < c.rain + c.heat ? 'heat' : ''); }
   function dismiss(id) { const h = hero(id), z = where(id); if (!h || s.heroes.length < 2 || s.coin < leaveCost(h)) return false; s.coin -= leaveCost(h); if (z) recall(z, id); Object.keys(h.eq).forEach(k => unequip(h, k, 1)); for (const k in h.eq2 || {}) add(h.eq2[k], 1, 1); s.heroes = s.heroes.filter(x => x !== h); return true; }
   // чего не хватает и сколько стоит докупить: материалы за монеты впятеро дороже продажи
-  function lackMat(rec) { const l = Object.keys(rec).filter(m => has(m) < rec[m]).map(m => [m, rec[m] - has(m)]); return l.some(([m]) => D.items[m].quest || !s.seen[m]) ? null : { l, c: l.reduce((a, [m, n]) => a + Math.ceil(D.items[m].price * n * 5), 0) }; }
-  function buyMats(rec, extra = 0) { const q = lackMat(rec); if (!q || !q.l.length || s.coin < q.c + extra) return false; s.coin -= q.c; q.l.forEach(([m, n]) => add(m, n, 1)); return true; }
+  // докупить можно только то, что прямо сейчас лежит в лавке редкостей, и только целой партией по её цене
+  function lackMat(rec) { const l = Object.keys(rec).filter(m => has(m) < rec[m]).map(m => [m, rec[m] - has(m)]); if (!l.length) return { l, c: 0, lots: [] }; if (!gate('shop') || !s.shop) return null;
+    const lots = l.map(([m, n]) => s.shop.l.findIndex(x => x.k === 'item' && x.it === m && !x.sold && x.n >= n)); return lots.includes(-1) ? null : { l, lots, c: lots.reduce((a, i) => a + s.shop.l[i].c, 0) }; }
+  function buyMats(rec, extra = 0) { const q = lackMat(rec); if (!q || !q.l.length || s.coin < q.c + extra) return false; s.coin -= q.c; q.lots.forEach(i => { const x = s.shop.l[i]; add(x.it, x.n, 1); x.sold = 1; }); return true; }
   // дерево класса: узел на 5, 10 и 15 уровнях. Вершина стоит ресурс класса. Выбор навсегда
   const nodeCost = h => { const k = [0, 0, 1, 4, 12, 40][(h.laws || []).length], m = D.jobs[h.cls].mat; return k ? [m[0], m[1] * k] : null; }; // с тридцатого уровня каждая ступень стоит ресурс класса, и чем выше, тем больше
   const canNode = h => !!D.jobs[h.cls] && (h.laws || []).length < 6 && h.lv >= CAPS[(h.laws || []).length + 1];
@@ -1115,7 +1118,7 @@ const Game = (() => {
   function claim(id) { const q = D.quests.find(x => x.id === id); if (!q || s.qd[id] || !questOpen(q) || !questDone(q)) return false; for (const m in q.pay) take(m, q.pay[m]); s.qd[id] = 1; s.coin += q.give.coin || 0; if (q.give.item) add(q.give.item[0], q.give.item[1], 1); if (q.rep && s.rq) { s.rq.done = 1; s.rqT = s.tot.time + 7200 + 1800 * D.zoneOrder.filter(k => !D.zones[k].raid).indexOf(q.zone); } openQuests(); return q; }
   // лучший состав: перебирает сочетания и учитывает, кто с кем ладит
   function bestTeam(z) {
-    const n = D.zones[z].size, l = s.heroes.filter(h => { const w = where(h.id); return !w || w === z; }).map(h => [h, power(h)]).sort((a, b) => b[1] - a[1]).slice(0, 10); let best = [], bv = -1;
+    const n = psize(z), l = s.heroes.filter(h => { const w = where(h.id); return !w || w === z; }).map(h => [h, power(h)]).sort((a, b) => b[1] - a[1]).slice(0, 10); let best = [], bv = -1;
     const go = (i, t) => { if (t.length === n || i === l.length) { const hs = t.map(x => x[0]), v = t.reduce((a, [h, pw]) => a + pw * (1 + mood(h, hs.filter(q => q !== h)).v * .04), 0) * (hs.some(h => cls(h).pas.mend) ? 1.15 : 1); if (v > bv) { bv = v; best = hs; } return; } go(i + 1, [...t, l[i]]); if (l.length - i - 1 + t.length >= n) go(i + 1, t); };
     go(0, []); return best.map(h => h.id);
   }
@@ -1154,6 +1157,7 @@ const Game = (() => {
     const old = s, base = JSON.parse(JSON.stringify(fresh()));
     try {
       s = { ...base, ...o, wel: o.wel ?? FRIENDS.length, opt: { ...base.opt, ...o.opt }, up: { ...base.up, ...o.up }, tot: { ...base.tot, ...o.tot } };
+      if (o.up.squad === undefined) s.up.squad = Math.min(7, Math.max(0, ...Object.values(s.parties || {}).map(q => (q.ids || []).length - (D.zones[q.z] && D.zones[q.z].raid ? 2 : 1)))); // сохранение до плаца: мест столько, сколько уже ходит вместе
       const fix = h => {
         if (!D.chars[h.ch]) h.ch = Object.keys(D.chars)[h.id * 5 % 9]; h.tr = h.tr.filter(t => D.traits[t]); h.ok = h.ok || {}; h.eq = slotFix(h.eq, h.tr.includes('magpie')); for (const k in h.eq) h.ok[D.baseId(h.eq[k])] = 1; };
       const slotFix = (eq, two) => Object.fromEntries(Object.entries(eq || {}).filter(([, i]) => D.items[i] && !(two && D.items[i].slot === 'h')).map(([k, i]) => [two && k === 'h' && D.items[i].slot === 'n' ? 'h' : D.items[i].slot, i])); // раньше всё, кроме оружия и брони, лежало в одном слоте
@@ -1174,6 +1178,6 @@ const Game = (() => {
     return s;
   }
   const unit = u => { for (const z in s.parties) { const p = s.parties[z], x = p && [...(p.units || []), ...(p.foes || [])].find(q => q.u === u); if (x) return x; } return null; };
-  return { queues, leaveCost, upgTime, buildTime, building, setSworn, petKind, bond, hsize, resize, jobTime, stackN, bagCap, bagOf, bagPut, bagTake, useBag, unsell, mktCap, mktTime, mktFree, nodeCost, canNode, nodeReady, learnNode, pickClass, surrender, gate, title, hireCost, cursed, stuck, scrapOf, scrap, aucWait, auction, swapSet, forecast, mute, uncurse, shopBuy, lackMat, buyMats, charge, story, choices, choose, go, tell, owner, get s() { return s; }, bus, unit, fresh, load, save, tick, offline, stats, power, cls, line, cap, need, promoCost, send, recall, where, canUpg, improve, mood, spark, mates, bestTeam, skillOf, claim, claimable, questOpen, questVal, openQuests, trickOf, trickNeed, trickCost, canTrick, learnTrick, rank, laws, links, traitsOf, cap4: CAPS, soft, SLOTS, gain, suits, whim, loves, persuade, bribe, temper, hero, party, dark, alive, refresh, upCost, upgrade, upOpen, worth, awayCap, slots, tavCap, tavTime, invCap, benches, craftSpeed, recruit, join, friends, dismiss, has, used, take, add, kitDiff, kitLoad, resetCost, buyReset, useReset, fits, kind, at, spot, equip, unequip, equipBest, saveSet, loadSet, sell, autosell, collect, canCraft, craft, cancel, orderPay, deliver, swapOrder, chestCap: () => CHEST + up('carts') * 200, setWatch: z => watch = z, setQuiet: q => quiet = q };
+  return { queues, leaveCost, upgTime, buildTime, building, setSworn, petKind, bond, hsize, resize, jobTime, stackN, bagCap, bagOf, bagPut, bagTake, useBag, unsell, mktCap, mktTime, mktFree, nodeCost, canNode, nodeReady, learnNode, pickClass, surrender, gate, title, hireCost, cursed, stuck, scrapOf, scrap, aucWait, auction, swapSet, forecast, mute, uncurse, shopBuy, lackMat, buyMats, charge, story, choices, choose, go, tell, owner, get s() { return s; }, bus, unit, fresh, load, save, tick, offline, stats, power, cls, line, cap, need, promoCost, send, recall, where, canUpg, improve, mood, spark, mates, bestTeam, skillOf, claim, claimable, questOpen, questVal, openQuests, trickOf, trickNeed, trickCost, canTrick, learnTrick, rank, laws, links, traitsOf, cap4: CAPS, soft, SLOTS, gain, suits, whim, loves, persuade, bribe, temper, hero, party, dark, alive, refresh, upCost, upgrade, upOpen, worth, awayCap, slots, tavCap, tavTime, invCap, benches, craftSpeed, recruit, join, friends, dismiss, has, used, take, add, psize, kitDiff, kitLoad, resetCost, buyReset, useReset, fits, kind, at, spot, equip, unequip, equipBest, saveSet, loadSet, sell, autosell, collect, canCraft, craft, cancel, orderPay, deliver, swapOrder, chestCap: () => CHEST + up('carts') * 200, setWatch: z => watch = z, setQuiet: q => quiet = q };
 })();
 if (typeof module !== 'undefined') module.exports = Game;
