@@ -112,8 +112,8 @@ const Game = (() => {
     const hp = Math.max(10, Math.round((22 + pos(con) * 6.5 + g.hp) * (1 + up('drill') * .04) * X('hp') * sp * (neg.con ? .5 : 1))), def = L.def * T + g.def + A('def'), mdef = L.mdef * T + g.mdef, crit = neg.luck ? 0 : Math.max(0, .05 + pos(dex) * .003 + g.crit + (p.crit || 0) + (W.crit || 0) + A('crit'));
     return {
       con, dex: neg.dex ? -1 : dex, int, hp, neg, dr: neg.dex ? .25 : 0, atk: brute * ((mainV * .85 + g.atk) * (1 + up('arms') * .04) + (def + mdef) * (W.defatk || 0) + hp * (W.hpatk || 0)) * X('atk') * sp * (1 + (W.golden || 0) * String(Math.floor(s.coin)).length),
-      def, mdef, crit, critMul: 1.6 + A('critMul') + Math.max(0, crit - .4) * (W.critover || 0), L: W,
-      acc: A('acc'), dodge: neg.dex ? 0 : g.dodge + A('dodge') + (W.dodge || 0), mana: neg.int ? 0 : 10 + g.mana + (p.mana || 0) + A('mana') + (neg.con ? 5 : 0),
+      def, mdef, crit: Math.max(0, crit + (buf ? (buf.keen ? .1 : 0) - (buf.jinx ? .1 : 0) : 0)), critMul: 1.6 + A('critMul') + Math.max(0, crit - .4) * (W.critover || 0), L: W,
+      acc: A('acc'), dodge: neg.dex ? 0 : g.dodge + A('dodge') + (W.dodge || 0), mana: neg.int ? 0 : (10 + g.mana + (p.mana || 0) + A('mana') + (neg.con ? 5 : 0)) * (buf && buf.dull ? .5 : 1),
       threat: (p.threat || 1) * X('threat') * (neg.luck ? .5 : 1), light: g.light + (p.light || 0), heal: 1 + g.heal + A('heal'),
       regen: g.regen + A('regen'), leech: g.leech + (p.leech || 0), first: g.first || A('first') ? 1 : 0, flat: A('flat') * rank(h),
       ranged: L.ranged ? 1 : 0, magic: L.magic ? 1 : 0, owl: A('owl') ? 1 : 0, xp: X('xp'), coin: X('coin'), tough: A('tough'), sober: A('sober'), herbal: A('herbal'), thin: A('thin'), moon: A('moon'), petm: A('petm'), finder: A('finder'), rod: A('rod'),
@@ -182,7 +182,7 @@ const Game = (() => {
     if (!p.ids.length && !Object.keys(p.chest).length && !p.coin) delete s.parties[z];
     else { p.ids.forEach(i => refresh(hero(i))); ev(p, { e: 'reset' }); }
   }
-  const STATBUF = { hardy: 1, nimble: 1, wise: 1 };
+  const STATBUF = { hardy: 1, nimble: 1, wise: 1, keen: 1, jinx: 1, dull: 1 };
   function muster(p) { p.units = p.ids.map(id => heroUnit(hero(id), p.ids, p.buf)); }
   const hero = id => s.heroes.find(h => h.id === id);
   // после смены вещей или уровня обновляет бойца прямо в походе
@@ -216,6 +216,9 @@ const Game = (() => {
     if (nx && nx.amb) keys.push(keys[0]);
     p.m = m; p.foes = keys.map(k => foeUnit(k, m, p.z)); p.phase = 'fight'; p.sky = skyFor(p, keys); p.q = []; p.round = 0; p.fell = 0; p.fields = []; p.zeal = p.zn = p.vg = 0; p.units.forEach(x => { x.once = x.fl7 = x.fl8 = x.mirc = x.spr = x.stk = x.tgt = x.xk = x.xh = x.saved = x.opened = x.undy = x.angel = x.skin = x.aveng = x.heir = x.waited = x.patx = x.mirrored = x.owed = x.mk = x.sil = x.ramp = x.decoyed = x.fs = x.slipped = x.parried = x.swapped = x.reborn = x.rise = x.svd = x.tc = x.bul = x.lastcrit = x.aimed = x.hk = x.quaked = x.lock = x.flipped = x.encore = x.doomed = x.xt = x.rewall = x.doll = 0; x.away = []; x.wall = 0; if (x.hp > 0) { if (x.L.startward) { x.ward = Math.max(x.ward || 0, Math.round(x.hpm * x.L.startward)); } if (x.L.startmana) x.mp = x.cost || 50; } trig(p, x, 'start', x); }); p.sav = p.fate = p.fh = 0;
     ev(p, { e: 'spawn' });
+    if (p.omen) { const o = p.omen, me = p.units.find(x => x.id === o.h && x.hp > 0); p.omen = null; // след истории: состояние героя ложится на врагов или на своих в начале боя
+      if (me) { const all = alive(p.units), ts = o.to === 1 ? alive(p.foes) : o.to === 2 ? all : all.length > 1 ? all.filter(x => x !== me) : all; log(p, o.to ? 'skill' : 'foe', `${me.name}: ${D.status[o.id].name.toLowerCase()} ${o.to === 1 ? 'на врагах' : 'на своих'}.`);
+        for (const t of ts) { if (o.id === 'ward') { t.ward = Math.max(t.ward || 0, Math.round(t.hpm * .2)); ev(p, { e: 'ward', d: t.u, v: t.ward }); } else afflict(p, me, t, o.id, o.id === 'stun' ? 1 : o.to === 2 ? 3 : 2, 0, me.a.atk * .2); } } }
     if (D.enemies[keys[0]].boss) log(p, 'boss', `${D.enemies[keys[0]].name} преграждает путь.`);
     if (form) log(p, 'foe', form);
   }
@@ -246,7 +249,7 @@ const Game = (() => {
       if (p.round === 6 && (f = fxv(x, 'debt')) && x.ward > 0) { const w = x.ward; x.ward = 0; ev(p, { e: 'ward', d: x.u, v: 0 }); ev(p, { e: 'item', d: x.u, id: f.id }); for (const q of alive(p.foes)) raw(p, x, q, w * f.v, 'thorn'); }
     }
     const pro = p.units.some(x => x.hp > 0 && x.L.prophet); for (const x of p.units) x.xt = x.xk = x.xh = 0; for (const x of p.foes) x.xt = 0;
-    const all = [...alive(p.units), ...alive(p.foes)].map(x => [x, x.a.dex * (.85 + R() * .3) * (!x.side && p.buf && p.buf.swift ? 1.35 : 1) + (p.round === 1 && (x.a.first || !x.side && p.vg) ? 1000 : 0) + (pro && !x.side ? 5000 : 0)]);
+    const all = [...alive(p.units), ...alive(p.foes)].map(x => [x, x.a.dex * (.85 + R() * .3) * (!x.side && p.buf && p.buf.swift ? 1.35 : 1) * (!x.side && p.buf && p.buf.slow ? .65 : 1) + (p.round === 1 && (x.a.first || !x.side && p.vg) ? 1000 : 0) + (pro && !x.side ? 5000 : 0)]);
     for (const x of alive(p.units)) for (const m of x.mob || []) { m.uid = m.uid || (p.pid = (p.pid || 0) + 1); all.push([{ u: 'p' + x.u + ':' + m.uid }, x.a.dex * (.75 + R() * .3) * (p.buf && p.buf.swift ? 1.35 : 1)]); } // у существа свой ход, чуть позже хозяина
     p.q = all.sort((a, b) => b[1] - a[1]).map(x => x[0].u);
   }
@@ -286,7 +289,7 @@ const Game = (() => {
     const sure = a.sure; if (sure) a.sure = sure > 1 ? sure - 1 : 0; let crit = sure || R() < a.a.crit + (o.crit || 0) + (a.st.veil ? .5 : 0) + (d.st.chill && o.c ? o.c.frail || 0 : 0); if (crit && d.L.calm && d.lastcrit) crit = false; d.lastcrit = crit ? 1 : 0; if (crit) dm *= a.a.critMul; if (crit && L.bare && d.side) (d.bare = d.bare || {})[a.u] = 1; if (a.side && a.st.bleed && a.st.bleed.flay) dm *= a.boss ? .75 : .5;
     if (d.fly && !d.st.held && !d.st.link && !a.a.ranged && !o.reach) dm *= .3;
     if (d.st.shock) dm *= 1.2; if (!d.side && d.a.rod && isElec(o)) dm *= 1.3; if (!a.side && a.sworn && d.key === a.sworn) dm *= 1.1; if (a.st.fury) dm *= 1.3; if (d.st.mark) dm *= 1.25; if (a.st.weak) dm *= .75 - (a.st.weak.x || 0); if (a.st.mark && a.st.mark.x) dm *= 1 - a.st.mark.x; if (L.bigboss && d.boss) dm *= 1 + L.bigboss; if (L.lone && !a.side) dm *= 1 + L.lone * Math.max(0, 4 - alive(p.units).length); if (d.L.lone && !d.side) dm *= Math.max(.3, 1 - d.L.lone * .4 * Math.max(0, 4 - alive(p.units).length)); if (L.opener && !a.side && !a.opened) { a.opened = 1; dm *= L.opener; }
-    const aff = d.side && a.sk ? affinity(d, a.sk.els, o.c && o.w ? 1 : .5) : 1; dm *= aff; { const b = p.buf || {}; if (!a.side && b.brave) dm *= 1.25; if (!a.side && b.curse) dm *= .8; if (!d.side && b.tough) dm *= .75; if (d.a.dr) dm *= 1 - d.a.dr; if (b.hurt) dm *= a.side ? 1.15 : .8; }
+    const aff = d.side && a.sk ? affinity(d, a.sk.els, o.c && o.w ? 1 : .5) : 1; dm *= aff; { const b = p.buf || {}; if (!a.side && b.brave) dm *= 1.25; if (!a.side && b.curse) dm *= .8; if (!d.side && b.tough) dm *= .75; if (!d.side && b.frail) dm *= 1.2; if (d.a.dr) dm *= 1 - d.a.dr; if (b.hurt) dm *= a.side ? 1.15 : .8; }
     const el = isElec(o), fire = isFire(o), wet = !!d.st.wet, sun = !!d.st.sun, main = o.w === 'skill'; if (el && wet) dm *= D.skyRule.elec; if (fire && wet) dm *= D.skyRule.soak; if (fire && sun) dm *= D.skyRule.sear; if (a.st.sun) dm *= D.skyRule.faint;
     const re = o.c ? reactions(p, a, d, o.c) : []; if (re.includes('shatter')) dm *= 1.6;
     if (main && el && wet) { re.push('flash'); if (!a.side) { cnt('flash'); cnt('arc'); } } if (main && fire && sun) { re.push('sear'); if (!a.side) cnt('sear'); }
@@ -375,7 +378,7 @@ const Game = (() => {
   // Существа стоят перед героями: у каждого своё здоровье, по ним бьют, они гибнут. Общего срока у них нет, у каждого вида своя цена потери
   const PETS = { wolf: { hp: .5, life: 'beast', name: 'Волк' }, m_boar: { hp: .9, life: 'beast', name: 'Кабан', lure: 2 }, m_cat: { hp: .6, life: 'beast', name: 'Фамильяр', lure: .5 }, m_turret: { hp: 1, life: 'mech', name: 'Турель', fix: 2 }, m_golem: { hp: 1.5, life: 'mech', name: 'Голем', fix: 5, lure: 2 }, m_bones: { hp: .35, life: 'dead', name: 'Скелет' }, ghost: { hp: .25, life: 'dead', name: 'Поднятый враг' }, m_twin: { hp: 0, life: 'illusion', name: 'Двойник' } };
   const petKind = k => PETS[k] || { hp: .3, life: 'dead', name: 'Помощник' }, mobs = a => (a.mob || []).map(m => m.k + '|' + Math.max(1, Math.round((m.hp || 1) / (m.hpm || 1) * 100)) + '|' + Math.max(0, Math.round(m.hp || 1)) + '|' + (m.hpm || 1)); // вид, доля здоровья, здоровье и его предел: сцене хватает строки
-  const bond = (id, k) => { const h = hero(id), b = h && h.pets && h.pets[k]; return petKind(k).life === 'beast' && b ? Math.min(.4, Math.floor((b.w || 0) / 10) * .02) : 0; }, tameTime = h => D.notame ? 1 : Math.round(1800 * (1 + h.lv / 25));
+  const bond = (id, k) => { const h = hero(id), b = h && h.pets && h.pets[k]; return petKind(k).life === 'beast' && b ? Math.min(.4, Math.floor((b.w || 0) / 10) * .02) : 0; }, tameTime = h => D.notame ? 1 : Math.round(300 * (1 + h.lv / 50)); // новый зверь приходит через пять-пятнадцать минут, привязанность к прежнему теряется
   const petSync = (p, x, v) => ev(p, { e: 'mobs', d: x.u, mob: mobs(x), v });
   function mkPet(p, a, k, o = {}) { // новое существо хозяина. Вернёт null, если места нет, зверь ещё не приручен или машина в починке
     const K = petKind(k), h = hero(a.id), wide = a.L.builder || a.L.boneking, all = p.units.reduce((n, x) => n + (x.mob || []).length, 0); a.mob = a.mob || [];
@@ -389,7 +392,7 @@ const Game = (() => {
     if (x.L.matriarch && x.hp > 0) dm = Math.min(dm, m.hp - 1);
     m.hp -= dm; ev(p, { e: 'block', d: x.u, i, pet: 1 }); if (m.hp <= 0) petDie(p, x, m); else petSync(p, x, m.k === 'm_twin' ? 0 : dm); }
   function petDie(p, x, m) { const K = petKind(m.k), h = hero(x.id); x.mob = x.mob.filter(q => q !== m);
-    if (K.life === 'beast' && h) { ((h.petd = h.petd || {})[m.k] = h.petd[m.k] || []).push(tameTime(h)); if (h.pets) delete h.pets[m.k]; log(p, 'boss', `${K.name} погиб: ${x.name}. Новый придёт не сразу.`); say('pet', { id: x.id, k2: m.k }); }
+    if (K.life === 'beast' && h) { ((h.petd = h.petd || {})[m.k] = h.petd[m.k] || []).push(tameTime(h)); if (h.pets) delete h.pets[m.k]; log(p, 'boss', `${K.name} погиб: ${x.name}. Новый придёт через ${Math.ceil(tameTime(h) / 60)} мин.`); say('pet', { id: x.id, k2: m.k }); }
     else if (K.life === 'mech') { if (!x.L.rebuild) (p.fix = p.fix || {})[x.id + m.k] = K.fix; log(p, 'foe', `${K.name} сломана: ${x.name}.`.replace('Голем сломана', 'Голем сломан')); }
     else log(p, 'foe', `${K.name} ${K.life === 'illusion' ? 'рассеялся' : 'разбит'}: ${x.name}.`);
     petSync(p, x); lost(p, x, m, 2); }
@@ -539,7 +542,7 @@ const Game = (() => {
     const dead = was - alive(p.foes).length; if (dead >= 2) cnt('multi');
     if (a.L.reapmana && dead) a.mp = Math.min(a.cost || 50, a.mp + a.L.reapmana * dead);
     if (c.raise) for (let q = 0; q < dead; q++) mkPet(p, a, 'ghost');
-    if (c.pet) { const n = Math.min(4, c.pet + Math.floor((c.count || 0) / 2)); while (a.mob.filter(m => m.k === 'wolf').length < n && mkPet(p, a, 'wolf', { max: n, m: { v: .22 * (1 + (a.L.kin || 0)) } })); } // стаю зовут до полного числа, живые волки остаются
+    if (c.pet) { const n = Math.min(4, c.pet); while (a.mob.filter(m => m.k === 'wolf').length < n && mkPet(p, a, 'wolf', { max: n, m: { v: .22 * (1 + (a.L.kin || 0)) } })); } // стаю зовут до полного числа, живые волки остаются
     if (c.summon) { const n = D.helperN(c), v = D.helperHit(c) * (1 + (a.L.kin || 0)); const hk = 'm_' + c.helper, v2 = hk === 'm_bones' ? v * 1.35 : v; a.mob = a.mob.filter(m => !m.big || m.k === hk); while (a.mob.filter(m => m.k === hk).length < n) { if (hk === 'm_bones') { if (!(p.corpse > 0)) break; p.corpse--; } if (!mkPet(p, a, hk, { max: n, m: { v: v2, big: 1 } })) break; } // скелету нужен свежий труп
       log(p, 'skill', `${a.name} зовёт: ${D.helpers[c.helper]}`); ev(p, { e: 'trick', a: a.u, name: D.helpers[c.helper] + (n > 1 ? ' ×' + n : '') + '!', fx: 'pact' }); }
     a.mob = a.mob.slice(-10);
@@ -639,7 +642,7 @@ const Game = (() => {
     if (d.minion) return; const e = D.enemies[d.key]; s.kills[d.key] = (s.kills[d.key] || 0) + 1; if (e.boss && p.ids.length === 1) cnt('solo'); if (by && !by.side && by.hp > 0) trig(p, by, 'kill', d);
     const zb = e.place && D.enemies[D.zones[p.z].boss], deepx = D.zones[p.z].raid ? 1 : 1 + Math.max(0, p.wave - 40) * .02, ex = (zb ? zb.xp * 1.2 : e.xp) * deepx; // за сороковой волной враги крепнут, и опыта за них больше: глубокий поход не медленнее мелкого
     const share = ex * (1 + s.up.lantern * .06) / Math.pow(p.ids.length, .75);
-    { const hs = p.ids.map(hero).filter(Boolean); hs.forEach(h => learn(h, share * (1 + .15 * hs.filter(x => x !== h && x.tr.includes('mentor')).length))); }
+    { const hs = p.ids.map(hero).filter(Boolean); p.xg = p.xg || {}; hs.forEach(h => { p.xg[h.id] = (p.xg[h.id] || 0) + learn(h, share * (1 + .15 * hs.filter(x => x !== h && x.tr.includes('mentor')).length)); }); }
     p.coin += Math.round((zb ? zb.coin * 1.5 : e.coin) * Math.max(1, (p.m || 1) / 1.4) * (.7 + R() * .6) * p.units.reduce((a, x) => a * x.a.coin, 1) * (quiet && p.units.some(x => x.a.moon) ? 1.1 : 1) * (1 + up('fame') * .01 * s.heroes.filter(h => h.lv >= 50).length)) || (e.coin && R() < e.coin ? 1 : 0);
     const jinx = p.units.some(x => x.a.neg && x.a.neg.luck) ? .75 : 1; // невезучий в отряде: добычи меньше
     { const pr = by && !by.side && fxv(by, 'prospector'), pk = pr ? 1 + pr.v : 1; for (const [it, ch, a, b] of e.drops) if (R() < ch * jinx * (D.items[it].kind === 'mat' ? pk : 1) * (D.items[it].price >= 30 ? (1 + Math.max(0, ...p.units.map(x => x.a.finder || 0))) * (e.boss ? 1 + up('trophy') * .1 : 1) : 1)) loot(p, it, ri(a, b)); }
@@ -652,9 +655,10 @@ const Game = (() => {
     if (D.items[it].price >= 30) { log(p, 'loot', `Редкая находка: ${D.items[it].name}`); say('rare', { it }); }
   }
   function learn(h, x) {
-    if (h.lv >= cap(h)) { h.xp = 0; return; }
-    h.xp += x * TR(h).reduce((a, t) => a * (t.m && t.m.mul && t.m.mul.xp || 1), 1);
+    if (h.lv >= cap(h)) { h.xp = 0; return 0; }
+    const g = x * TR(h).reduce((a, t) => a * (t.m && t.m.mul && t.m.mul.xp || 1), 1); h.xp += g;
     while (h.xp >= need(h.lv) && h.lv < cap(h)) { h.xp -= need(h.lv); h.lv++; refresh(h); say('level', { h: h.id }); if (h.lv >= cap(h)) h.xp = 0; }
+    return g; // сколько опыта герой получил на самом деле: для журнала
   }
 
   function target(p, a) {
@@ -802,7 +806,7 @@ const Game = (() => {
 
   // ---------- истории в пути, см. events.js ----------
   // Случаются только там, куда смотрит игрок. Не выбрал вовремя, отряд идёт дальше, а история вернётся в другой раз
-  const EVT = 75, GAP = [210, 330], UNIT = { forest: 6, salt: 22, crypt: 70 }, BUFFS = { brave: 6, tough: 6, swift: 6, curse: 4 };
+  const EVT = 75, GAP = [210, 330], UNIT = { forest: 6, salt: 22, crypt: 70 }, BUFFS = { brave: 6, tough: 6, swift: 6, curse: 4, hardy: 5, nimble: 5, wise: 5, keen: 5, regen: 5, lucky: 5, frail: 4, slow: 4, dull: 4, jinx: 4 };
   const known = o => o.key || o.name, flag = k => k === 'raid' ? s.raidWins > 0 : !!s.fl[k];
   const canTell = (o, z) => (o.zones === '*' || o.zones === z[0]) && !s.evs[o.id] && (!o.need || flag(o.need)) && (!o.not || !flag(o.not)) && (!o.only || flag(o.only));
   function nextStory(z) {
@@ -826,7 +830,7 @@ const Game = (() => {
     const h = hero(p.tale.h); if (!h) return 0; if (x.stat === 'sure' || x.stat === 'pay' || x.stat === 'el') return 1;
     const a = stats(h, mates(h, p.ids), p.buf), T = TIER[rank(h) - 1] || 1.6, n = h.lv - 1, base = [0, .74, .56, .38][x.v];
     const q = x.stat === 'con' ? a.con / ((6.5 + 1.1 * n) * T) : x.stat === 'dex' ? a.dex / ((6.2 + .95 * n) * T) : x.stat === 'int' ? a.int / ((4.5 + .55 * n) * T) : x.stat === 'light' ? .75 + alive(p.units).reduce((v, u) => v + u.a.light, 0) * .035 : .8 + a.crit * 1.6;
-    const bq = p.buf && p.buf.lucky ? 1.6 : 1; // удача помогает в любой проверке; свитки характеристик уже сидят в самих характеристиках
+    const bq = (p.buf && p.buf.lucky ? 1.6 : 1) * (p.buf && p.buf.jinx ? .7 : 1); // удача помогает в любой проверке; свитки характеристик уже сидят в самих характеристиках
     return clamp(base * Math.pow(q * bq, .5), .12, .95);
   }
   const owner = (p, e) => p.ids.map(hero).find(h => skillOf(h).els.includes(e) || (h.laws || []).includes(e));
@@ -876,8 +880,10 @@ const Game = (() => {
     else if (w === 'hurt') { const f = [0, .2, .4, .65][n]; us.forEach(x => cut(x, f)); got.push(['hurt', Math.round(f * 100)]); }
     else if (w === 'me') { const f = [0, .3, .55, .85][n], x = p.units.find(q => q.id === p.tale.h); if (x) cut(x, f); got.push(['me', Math.round(f * 100)]); }
     else if (w === 'xp') { const q = [0, .12, .3, .6][n]; p.ids.forEach(id => { const y = hero(id); learn(y, need(y.lv) * q); }); got.push(['xp', Math.round(q * 100)]); }
+    else if ((w === 'own' || w === 'gift') && h) { const c = skillOf(h).c || {}, bad = ['mark', 'burn', 'poison', 'bleed', 'chill', 'shock', 'stun', 'weak', 'root', 'link'].find(k => c[k] > 0) || 'weak', good = c.ward || c.mend ? 'ward' : c.veil ? 'veil' : c.rage || c.fury ? 'fury' : '';
+      const o = w === 'own' ? { h: h.id, id: bad, to: 0 } : good ? { h: h.id, id: good, to: 2 } : { h: h.id, id: bad, to: 1 }; p.omen = o; got.push(['omen', o.id, o.to]); }
     else if (w === 'mana') { us.forEach(x => { x.mp = x.cost || 50; }); got.push(['mana']); }
-    else if (BUFFS[w]) { p.buf = p.buf || {}; p.buf[w] = (p.buf[w] || 0) + BUFFS[w]; got.push(['buf', w, BUFFS[w]]); }
+    else if (BUFFS[w]) { p.buf = p.buf || {}; p.buf[w] = (p.buf[w] || 0) + BUFFS[w]; got.push(['buf', w, BUFFS[w]]); if (STATBUF[w]) p.ids.map(hero).filter(Boolean).forEach(refresh); }
     else if (w === 'way') { const t = Math.floor(p.wave / 10) * 10 + 8, q = Math.max(0, Math.min(t, p.wave + n) - p.wave); p.wave += q; if (q) got.push(['way', q]); else { s.coin += 64; got.push(['coin', 64]); } }
     else if (w === 'back') { const q = Math.min(p.wave % 10, n + 1); p.wave -= q; got.push(['way', -q]); }
     else if (w === 'up' && h) { h.up = h.up || {}; h.up[v] = (h.up[v] || 0) + 1; got.push(['up', v, h.id]); refresh(h); }
@@ -907,7 +913,7 @@ const Game = (() => {
     const d = act(p);
     if (!alive(p.foes).length) {
       if (p.place) return beaten(p) + d;
-      s.tot.waves++; { let re = 0; for (const b in p.buf) if (!--p.buf[b]) { delete p.buf[b]; re = re || STATBUF[b]; } if (re) p.ids.map(hero).filter(Boolean).forEach(refresh); } if (p.fell) { if ((s.cnt.safe || 0) < 8) s.cnt.safe = 0; } else cnt('safe'); p.fields = []; p.lit = 0; p.corpse = Math.min(2, p.corpse || 0); for (const k in p.fix || {}) if (p.fix[k] > 0) p.fix[k]--;
+      s.tot.waves++; { const l = p.ids.map(hero).filter(h => h && p.xg && p.xg[h.id] >= .5).map(h => `${h.name} +${Math.round(p.xg[h.id])}`); if (l.length) log(p, 'loot', `Опыт: ${l.join(', ')}.`); p.xg = null; } if (p.buf && p.buf.regen) for (const x of alive(p.units)) heal(p, x, x, x.hpm * .12, 1, 'добрый знак'); { let re = 0; for (const b in p.buf) if (!--p.buf[b]) { delete p.buf[b]; re = re || STATBUF[b]; } if (re) p.ids.map(hero).filter(Boolean).forEach(refresh); } if (p.fell) { if ((s.cnt.safe || 0) < 8) s.cnt.safe = 0; } else cnt('safe'); p.fields = []; p.lit = 0; p.corpse = Math.min(2, p.corpse || 0); for (const k in p.fix || {}) if (p.fix[k] > 0) p.fix[k]--;
       p.units.forEach(x => { x.mob = (x.mob || []).filter(m => x.hp > 0 && ['beast', 'mech'].includes(petKind(m.k).life)); const seen = {}, h = hero(x.id); // звери и машины идут дальше, нежить и двойники остаются в бою
         for (const m of x.mob) if (petKind(m.k).life === 'beast') { m.hp = Math.min(m.hpm, m.hp + Math.round(m.hpm * .35)); if (h && !seen[m.k]) { seen[m.k] = 1; const b = (h.pets = h.pets || {})[m.k] = h.pets[m.k] || { w: 0 }; b.w++; } } petSync(p, x); });
       const z = s.zones[p.z] = s.zones[p.z] || { best: 0, open: 1 };
@@ -1164,7 +1170,7 @@ const Game = (() => {
     }
     if (!quiet) s.evT = Math.max(0, (s.evT || 0) - dt);
     if (up('library')) for (const h of s.heroes) if (!where(h.id) && h.lv < cap(h)) learn(h, need(h.lv) * dt * up('library') / 144000); // дома читают: уровень за сорок часов на первом уровне Библиотеки
-    for (const k in s.rt || {}) s.rt[k] = Math.max(0, s.rt[k] - dt); for (const h of s.heroes) if (h.petd) for (const k in h.petd) { h.petd[k] = h.petd[k].map(t => t - dt).filter(t => t > 0); if (!h.petd[k].length) delete h.petd[k]; } s.ordT = Math.max(0, s.ordT - dt);
+    for (const k in s.rt || {}) s.rt[k] = Math.max(0, s.rt[k] - dt); for (const h of s.heroes) if (h.petd) for (const k in h.petd) { h.petd[k] = h.petd[k].map(t => Math.min(t, tameTime(h)) - dt).filter(t => t > 0); if (!h.petd[k].length) delete h.petd[k]; } s.ordT = Math.max(0, s.ordT - dt);
     market(dt); friends(); openQuests();
     if (!s.lock) { s.tavT += dt; const T = tavTime(); while (s.tavT >= T) { s.tavT -= T; const rare = (s.cls || []).filter(e => D.jobs[e]), h = newHero(rare.length && R() < .3 ? (R() < .5 ? rare[rare.length - 1] : pick(rare)) : pick(BASE)); h.lv = 1 + up('rooms') + up('mentor') * 2; s.tavern.push(h); if (s.tavern.length > tavCap()) s.tavern.shift(); say('guest', {}); } }
     tickJobs(dt); tickBuilds(dt);
@@ -1178,7 +1184,7 @@ const Game = (() => {
     return { sec, waves: s.tot.waves - b.waves, crafts: s.tot.crafts - b.crafts, lv: s.heroes.reduce((a, h) => a + h.lv, 0) - b.lv, zone: Object.keys(s.zones).length > zn };
   }
   function save() { // бой не сохраняется, волна начнётся заново
-    return JSON.stringify({ ...s, t: Date.now(), parties: Object.fromEntries(Object.entries(s.parties).map(([z, p]) => [z, { z, ids: p.ids, wave: done(p), chest: p.chest, coin: p.coin, rep: p.rep, repT: p.repT, buf: p.buf, next: p.next }])) });
+    return JSON.stringify({ ...s, t: Date.now(), parties: Object.fromEntries(Object.entries(s.parties).map(([z, p]) => [z, { z, ids: p.ids, wave: done(p), chest: p.chest, coin: p.coin, rep: p.rep, repT: p.repT, buf: p.buf, omen: p.omen, next: p.next }])) });
   }
   function load(txt) {
     const o = JSON.parse(txt); if (!o || o.v !== 1 || !Array.isArray(o.heroes) || !o.up) throw new Error('bad save');

@@ -164,7 +164,7 @@ button.hot .c{background:var(--deep);color:var(--ink);padding:2px 7px;margin-lef
 .tale{display:grid;gap:10px}.tale p{margin:0;font-size:17px;line-height:1.5}.tale .pickb{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:10px 12px;background:var(--up)}.tale .pickb:hover{background:#5e4330}.tale .pickb small{display:block;font-weight:400}
 .odds{font-family:var(--px);font-size:26px;font-weight:600;line-height:1}.odds.ok{color:var(--ok)}.odds.so{color:var(--gold)}.odds.no{color:#ffa08a}.risk{color:#ffb3a0;margin-left:8px;font-weight:600}
 .got{display:flex;flex-wrap:wrap;gap:6px}.got .tag{display:inline-flex;align-items:center;gap:6px;padding:4px 10px}.tag.r{background:#7a2c2c;color:#ffe3dc}#talebar{background:var(--gold);transition:width .5s linear}.diary{gap:4px}
-main[data-ev=on] #scene{aspect-ratio:auto;height:max(180px,27vh);min-height:0}.tale .who1{display:flex;align-items:center;gap:8px}.tale h2{font-size:28px}
+.tale .who1{display:flex;align-items:center;gap:8px}.tale h2{font-size:28px}
 .tale .pickb .grow{flex:1}
 .skillto{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--deep);padding:10px 12px}.skillto:hover{background:var(--up)}.skillto small{display:block}.skillto .grow{flex:1}.skillto .grow>span{display:flex;align-items:center;gap:8px}.skillto b{font-family:var(--px);font-size:26px;line-height:1.1;color:var(--gold)}
 

@@ -10,8 +10,14 @@ D.tellStories = txt => txt.trim().split(/\n\s*\n/).forEach(b => {
   o.name = h[3].replace(/\s*@(\w+)=(\S+)/g, (_, k, v) => { o[k] = v; return ''; }).trim(); o.w = +o.w; o.id = o.key || o.name;
   o.text = l.slice(1).filter(x => x[0] !== '>').join(' ');
   o.pick = l.filter(x => x[0] === '>').map(x => { const [label, need, ok, out, no, bad] = x.slice(1).split('|').map(y => y.trim()), [stat, v] = need.split(' '); return { label, stat, v: stat === 'el' ? v : +v || 0, ok, out: (out || '').split(' ').filter(Boolean), no, bad: (bad || '').split(' ').filter(Boolean) }; });
-  D.stories.push(o);
+  D.storyTurns(o); D.stories.push(o);
 });
+// Не всякая удача лечит и не всякая неудача ранит: часть таких исходов становится временным усилением или напастью.
+// Какой именно, решает проверка, а выбор один и тот же при каждой встрече: по названию истории и ответа.
+D.storyTurns = o => { const hash = t => { let h = 7; for (const c of t) h = (h * 31 + c.charCodeAt(0)) % 9973; return h; }, GOOD = { con: 'hardy', dex: 'nimble', int: 'wise', luck: 'keen', light: 'brave' }, BAD = { con: 'frail', dex: 'slow', int: 'dull', luck: 'jinx', light: 'curse' }, any = l => l.some(w => /^(brave|tough|swift|curse|hardy|nimble|wise|keen|regen|lucky|frail|slow|dull|jinx|own|gift)$/.test(w));
+  for (const x of o.pick) { const h = hash(o.id + '|' + x.label);
+    if (!any(x.out) && h % 4 !== 3) { const i = x.out.findIndex(w => w === 'heal1' || w === 'heal2'); if (i >= 0) x.out[i] = h % 4 === 1 ? 'gift' : GOOD[x.stat] || 'regen'; } // gift и own: состояние умения самого героя, на врагах или на своих
+    if (!any(x.bad) && h % 5 < 2) { const i = x.bad.findIndex(w => /^(me|hurt)[12]$/.test(w)); if (i >= 0 && BAD[x.stat]) x.bad[i] = BAD[x.stat]; } else if (!any(x.bad) && h % 5 === 2) { const i = x.bad.findIndex(w => /^(me|hurt)[12]$/.test(w)); if (i >= 0) x.bad[i] = 'own'; } } };
 
 // ---------- истории с продолжением ----------
 D.tellStories(`
