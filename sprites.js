@@ -4,7 +4,7 @@ const Art = (() => {
   const pic = src => { const i = new Image(); i.src = src; return i; };
   const atlas = pic(ART.atlas), bgs = Object.fromEntries(Object.entries(ART.bg).map(([z, u]) => [z, pic(u)]));
   const ready = Promise.all([atlas, ...Object.values(bgs)].map(i => i.decode()));
-  const DRAWN = ['fhare', 'fmimic', 'fbell']; // эти фигуры мельче, им не нужно уменьшение
+  const DRAWN = ['fhare', 'fmimic', 'fbell', 'fghare']; // эти фигуры мельче, им не нужно уменьшение
   const cache = {};
   function sprite(key) {
     if (cache[key]) return cache[key];
