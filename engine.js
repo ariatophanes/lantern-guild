@@ -985,9 +985,16 @@ const Game = (() => {
   function bagFill(z) { for (const x of bagOf(z)) if (x && x.n < stackN() && has(x.it) > 0) { const n = Math.min(stackN() - x.n, has(x.it)); take(x.it, n); x.n += n; } } // между боями ячейка добирает своё со склада
   function bagSpend(z, it) { const b = bagOf(z), i = b.findIndex(x => x && x.it === it && x.n > 0); if (i < 0) return false; --b[i].n; return true; }
   // на кого действует расходник: hero живой герой, fallen упавший, foe враг, party и foes все сразу, any без цели и вне боя
+  // кого можно выбрать целью прямо сейчас. Сколько у героя здоровья и маны, не важно. Лечение и мана работают и в пути между волнами
+  function bagTargets(z, i) {
+    const p = P(z), x = p && bagOf(z)[i]; if (!x || !x.n || !p.ids.length) return []; const U = D.items[x.it].use, hs = alive(p.units), fight = p.phase === 'fight' && alive(p.foes).length > 0;
+    if (U.on === 'any') return hs.length ? hs : p.units;
+    if (!fight) return p.phase === 'walk' && (U.on === 'hero' || U.on === 'party') && (U.heal || U.healp || U.mana) ? hs : [];
+    return U.on === 'fallen' ? p.units.filter(h => h.hp <= 0) : U.on === 'foe' || U.on === 'foes' ? alive(p.foes).filter(f => !f.inv) : hs;
+  }
   function useBag(z, i, tg) {
     const p = P(z), b = bagOf(z), x = b[i]; if (!p || !x || !x.n || !p.ids.length) return false; const d = D.items[x.it], U = d.use, fight = p.phase === 'fight' && alive(p.foes).length > 0;
-    if (U.on !== 'any' && !fight) return false;
+    if (!bagTargets(z, i).length) return false;
     const M = { u: -1, side: 0, id: 0, name: 'Мастер', hp: 0, hpm: 1, L: {}, a: { atk: U.pow || 0 }, st: {}, p: {} }; // от чьего имени действует расходник
     const hs = alive(p.units), fs = alive(p.foes).filter(f => !f.inv);
     let ts = U.on === 'hero' ? hs.filter(h => tg && h.id === tg.hero) : U.on === 'fallen' ? p.units.filter(h => h.hp <= 0) : U.on === 'foe' ? fs.filter(f => tg && f.u === tg.foe) : U.on === 'foes' ? fs : hs;
@@ -1199,6 +1206,6 @@ const Game = (() => {
     return s;
   }
   const unit = u => { for (const z in s.parties) { const p = s.parties[z], x = p && [...(p.units || []), ...(p.foes || [])].find(q => q.u === u); if (x) return x; } return null; };
-  return { queues, leaveCost, upgTime, buildTime, building, setSworn, petKind, bond, hsize, resize, jobTime, stackN, bagCap, bagOf, bagPut, bagTake, useBag, unsell, mktCap, mktTime, mktFree, nodeCost, canNode, nodeReady, learnNode, pickClass, surrender, gate, title, hireCost, cursed, stuck, scrapOf, scrap, aucWait, auction, swapSet, forecast, mute, uncurse, shopBuy, lackMat, buyMats, charge, story, choices, choose, go, tell, owner, get s() { return s; }, bus, unit, fresh, load, save, tick, offline, stats, power, cls, line, cap, need, promoCost, send, recall, where, canUpg, improve, mood, spark, mates, bestTeam, skillOf, claim, claimable, questOpen, questVal, openQuests, trickOf, trickNeed, trickCost, canTrick, learnTrick, rank, laws, links, traitsOf, cap4: CAPS, soft, SLOTS, gain, suits, whim, loves, persuade, bribe, temper, hero, party, dark, alive, refresh, upCost, upgrade, upOpen, worth, awayCap, slots, tavCap, tavTime, invCap, benches, craftSpeed, recruit, join, friends, dismiss, has, used, take, add, psize, kitDiff, kitLoad, resetCost, buyReset, useReset, fits, kind, at, spot, equip, unequip, equipBest, saveSet, loadSet, sell, autosell, collect, canCraft, craft, cancel, orderPay, deliver, swapOrder, chestCap: () => CHEST + up('carts') * 200, setWatch: z => watch = z, setQuiet: q => quiet = q };
+  return { queues, leaveCost, upgTime, buildTime, building, setSworn, petKind, bond, hsize, resize, jobTime, stackN, bagCap, bagOf, bagPut, bagTake, bagTargets, useBag, unsell, mktCap, mktTime, mktFree, nodeCost, canNode, nodeReady, learnNode, pickClass, surrender, gate, title, hireCost, cursed, stuck, scrapOf, scrap, aucWait, auction, swapSet, forecast, mute, uncurse, shopBuy, lackMat, buyMats, charge, story, choices, choose, go, tell, owner, get s() { return s; }, bus, unit, fresh, load, save, tick, offline, stats, power, cls, line, cap, need, promoCost, send, recall, where, canUpg, improve, mood, spark, mates, bestTeam, skillOf, claim, claimable, questOpen, questVal, openQuests, trickOf, trickNeed, trickCost, canTrick, learnTrick, rank, laws, links, traitsOf, cap4: CAPS, soft, SLOTS, gain, suits, whim, loves, persuade, bribe, temper, hero, party, dark, alive, refresh, upCost, upgrade, upOpen, worth, awayCap, slots, tavCap, tavTime, invCap, benches, craftSpeed, recruit, join, friends, dismiss, has, used, take, add, psize, kitDiff, kitLoad, resetCost, buyReset, useReset, fits, kind, at, spot, equip, unequip, equipBest, saveSet, loadSet, sell, autosell, collect, canCraft, craft, cancel, orderPay, deliver, swapOrder, chestCap: () => CHEST + up('carts') * 200, setWatch: z => watch = z, setQuiet: q => quiet = q };
 })();
 if (typeof module !== 'undefined') module.exports = Game;

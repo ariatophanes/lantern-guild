@@ -213,7 +213,7 @@ const Scene = (() => {
     const here = Game.party(z), q = Math.max(.75, W / 440); g.drawImage(Art.bg(here && here.place ? 'p_' + here.place : z), (440 - W / q) / 2, 108 - 81 / q, W / q, H / q, 0, 0, W, H); ambient(); if (sky) skies(dt);
     // след на земле: пара пикселей под ногами каждого врага, не на полэкрана
     if (ground.length) for (const v of V.values()) if (v.side && !v.down && v.a > .5) ground.forEach((q, n) => { const c = COL[q]; for (let i = 0; i < 9; i++) { const a = i * .7 + n, t = calm.matches ? .5 : (T * .7 + i * .37) % 1; g.globalAlpha = .75 * (1 - t); g.fillStyle = c; g.fillRect(Math.round(v.x + Math.cos(a) * (9 + i % 3 * 4)), Math.round(v.y + Math.sin(a) * 4 - t * (q === 'burn' ? 9 : 4)), 2, 2); } g.globalAlpha = 1; });
-    const p = Game.party(z), list = [...V.values()].sort((a, b) => a.y + (a.oy || 0) - b.y - (b.oy || 0)); petSpots(dt);
+    aimed(); const p = Game.party(z), list = [...V.values()].sort((a, b) => a.y + (a.oy || 0) - b.y - (b.oy || 0)); petSpots(dt);
     { const l = list.filter(v => v.side && !v.down && !v.run), f = l.filter(v => v.st.includes('held')), cx = f.reduce((q, v) => q + v.x0, 0) / (f.length || 1), cy = f.reduce((q, v) => q + v.y0, 0) / (f.length || 1), e = calm.matches ? 1 : Math.min(1, dt * 7); // притяжение сдвигает врагов в кучу
       for (const v of l) { const on = f.length > 1 && f.includes(v); v.x += ((on ? cx + (v.x0 - cx) * .5 : v.x0) - v.x) * e; v.y += ((on ? cy + (v.y0 - cy) * .62 : v.y0) - v.y) * e; v.lift += ((v.st.includes('held') ? .1 : 1) - v.lift) * e; } }
     if (buf.width !== Math.ceil(W) || buf.height !== H) { buf.width = Math.ceil(W); buf.height = H; } pg.clearRect(0, 0, buf.width, H); pg.imageSmoothingEnabled = false; pg.globalAlpha = 1;
@@ -229,6 +229,7 @@ const Scene = (() => {
       g.save(); g.translate(x, y + fly + bob); if (v.down && !v.side) g.rotate(-1.4);
       if (flip) g.scale(-1, 1);
       if (veil && !calm.matches) { g.globalAlpha = .3 * v.a; const o = Math.sin(T * 5 + v.ph) * 2.5; g.drawImage(Art.dye(v.spr, '#8f7dff'), -w / 2 - o, -h, w, h); g.drawImage(Art.dye(v.spr, '#4a3a9a'), -w / 2 + o, -h, w, h); g.globalAlpha = v.a * v.vis; }
+      if (aimS.has(v.u)) { const o = Art.dye(v.spr, '#ffcf5c'); g.globalAlpha = calm.matches ? .9 : .7 + Math.sin(T * 6) * .3; for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) g.drawImage(o, -w / 2 + dx, -h + dy, w, h); g.globalAlpha = v.a * v.vis; }
       g.drawImage(v.spr, -w / 2, -h, w, h); for (const k of ['chill', 'poison']) if (v.st.includes(k)) { g.globalAlpha = .34 * v.a; g.drawImage(Art.dye(v.spr, k === 'chill' ? '#6fd0ff' : '#7fd02a'), -w / 2, -h, w, h); g.globalAlpha = v.a * v.vis; break; } if (v.fl > 0) { g.globalAlpha = v.fl * .85 * v.a; g.drawImage(Art.flash(v.spr), -w / 2, -h, w, h); }
       g.restore(); g.globalAlpha = 1; if (!v.down) marks(v, x, y + fly, w, h, dt);
       v.mobAt = []; if (!v.down) for (const t of v.pets || []) { const m = t.k, q = t.q, air = AIR.includes(m), twin = m === 'm_twin', img = twin ? v.spr : Art.fxOf(m), ms = twin ? v.s : (m === 'ghost' ? .9 : 1) * formS, lg = Math.max(v.pl || 0, q.pl || 0), mw = img.width * ms, mh = img.height * ms; // двойник выглядит как хозяин
@@ -321,6 +322,11 @@ const Scene = (() => {
     if (key !== shadeKey) { shadeKey = key; shade = Art.mk(W, H); const q = shade.getContext('2d'), x = W / 2 - 50, r = q.createRadialGradient(x, 140, 20 + (40 - d), x + 14, 136, 160 + (40 - d) * 3); r.addColorStop(0, 'rgba(6,12,20,0)'); r.addColorStop(1, `rgba(6,12,20,${Math.min(.8, d * .02)})`); q.fillStyle = r; q.fillRect(0, 0, W, H); }
     g.drawImage(shade, 0, 0);
   }
+  let aim = () => [], aimS = new Set(); const aimed = () => aimS = new Set(aim().map(u => u.u)); // кого сейчас можно выбрать целью расходника: их обводит золотом
+  function target(px, py) { // подходящая цель под пальцем, остальные не мешают
+    const r = cv.getBoundingClientRect(), x = (px - r.left) * cv.width / r.width / k, y = (py - r.top) * cv.height / r.height / k, mid = v => Math.hypot(v.x - x, v.y - v.spr.height * v.s / 2 - y);
+    aimed(); return [...V.values()].filter(v => aimS.has(v.u) && Math.abs(x - v.x) < Math.max(26, v.spr.width * v.s / 2 + 4) && y > v.y - v.spr.height * v.s - 30 && y < v.y + 14).sort((a, b) => mid(a) - mid(b))[0] || null;
+  }
   function hit(px, py) { // кто под пальцем: { hero }, { foe } или { skill } по надписи с названием умения
     const r = cv.getBoundingClientRect(), x = (px - r.left) * cv.width / r.width / k, y = (py - r.top) * cv.height / r.height / k;
     if (banner && Math.abs(y - 58) < 12 && Math.abs(x - W / 2) < 60) return { skill: banner.who.side ? `f:${banner.who.key}:${Math.max(0, D.enemies[banner.who.key].skills.findIndex(q => q.name === banner.txt))}` : banner.who.id };
@@ -328,5 +334,5 @@ const Scene = (() => {
     const l = [...V.values()].filter(v => v.a > .2 && Math.abs(x - v.x) < 24 && y > v.y - v.spr.height * v.s - (v.st.length || v.ward > 0 ? 42 : 26) && y < v.y + 10).sort((a, b) => Math.hypot(a.x - x, a.y - 20 - y) - Math.hypot(b.x - x, b.y - 20 - y))[0];
     return l ? l.side ? { foe: l.key + ':' + l.u } : { hero: l.id } : null;
   }
-  return { init, show, feed, fit, hit, get zone() { return z; }, get busy() { return !!(cur && cur.sk); }, get skips() { return skips; } };
+  return { init, show, feed, fit, hit, target, setAim: f => aim = f, get aiming() { return aimed().size > 0; }, get zone() { return z; }, get busy() { return !!(cur && cur.sk); }, get skips() { return skips; } };
 })();

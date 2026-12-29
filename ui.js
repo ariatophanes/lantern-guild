@@ -98,14 +98,12 @@ function fieldInfo() {
   <div class="links">${on && p.phase === 'fight' ? btn('giveup', z, 'Сдаться', { ask: 'Точно отступить?' }) : ''}${on ? btn('open', 'report', 'Кто сколько бьёт') : ''}${btn('open', 'foes', 'Кто здесь водится')}${on || p ? btn('open', 'log', 'Журнал') : ''}</div>`;
 }
 // сумка отряда: ячейки с расходниками. Нажал на ячейку, потом на цель в бою
-const TARGETED = { hero: 'На кого применить', foe: 'В кого бросить' }, BAGDO = { party: 'Применить на весь отряд', foes: 'Применить по всем врагам', fallen: 'Поднять упавших', any: 'Применить' };
+const BAGDO = { hero: 'Нажми на героя', foe: 'Нажми на врага', party: 'Нажми на любого героя, подействует на весь отряд', foes: 'Нажми на любого врага, подействует на всех', fallen: 'Нажми на упавшего', any: 'Нажми на любого героя, подействует на весь отряд' };
 function bagRow(z, p) {
-  const cap = Game.bagCap(); if (!cap) return ''; const b = Game.bagOf(z), a = ui.use && ui.use.z === z ? ui.use.i : -1, x = a >= 0 && b[a], d = x && D.items[x.it], fight = p.phase === 'fight';
+  const cap = Game.bagCap(); if (!cap) return ''; const b = Game.bagOf(z), a = ui.use && ui.use.z === z ? ui.use.i : -1, x = a >= 0 && b[a], d = x && D.items[x.it];
   const cells = b.slice(0, cap).map((q, i) => q ? `<button class="cell ${i === a ? 'on' : ''} ${q.n ? '' : 'out'}" data-a="bagsel" data-v="${i}" aria-pressed="${i === a}" title="${D.items[q.it].name}" aria-label="${D.items[q.it].name}, ${q.n}">${Art.item(q.it)}<span>${q.n}</span></button>` : `<button class="cell add" data-a="open" data-v="bag|${i}" aria-label="Положить расходник"><b>+</b></button>`).join('');
-  const on = d && d.use.on, can = d && x.n > 0 && (on === 'any' || fight), pc = u => ` <small>${Math.max(1, Math.round(u.hp / u.hpm * 100))}%</small>`;
-  // цель выбирают прямо здесь, кнопкой с именем. Нажать на героя или врага в самом бою тоже можно
-  const who = !can ? [] : on === 'hero' ? p.units.filter(u => u.hp > 0).map(u => btn('bagon', a + '|h|' + u.id, esc(u.name) + pc(u), { cls: 'hot' })) : on === 'foe' ? p.foes.filter(u => u.hp > 0 && !u.inv).map(u => btn('bagon', a + '|f|' + u.u, esc(u.name) + pc(u), { cls: 'hot' })) : [btn('usebag', a, BAGDO[on] || 'Применить', { cls: 'hot', dis: on === 'fallen' && !p.units.some(u => u.hp <= 0) })];
-  const tip = d ? `<div class="card"><b>${d.name}</b><span>${d.text}</span><small>${!x.n ? 'Кончилось. Ячейка доберёт своё со склада между боями' : !can ? 'Применяется только в бою' : TARGETED[on] || D.useOn[on]}</small>${who.length ? `<div class="btns">${who.join('')}</div>` : ''}<div class="links">${btn('open', 'bag|' + a, 'Заменить')}${btn('bagout', a, 'Вынуть')}</div></div>` : '';
+  const on = d && d.use.on, can = d && Game.bagTargets(z, a).length > 0;
+  const tip = d ? `<div class="card"><b>${d.name}</b><span>${d.text}</span><small>${!x.n ? 'Кончилось. Ячейка доберёт своё со склада между боями' : !can ? on === 'fallen' && p.phase === 'fight' ? 'Все на ногах' : 'Сработает в бою' : BAGDO[on]}</small><div class="links">${btn('open', 'bag|' + a, 'Заменить')}${btn('bagout', a, 'Вынуть')}</div></div>` : '';
   return `<div class="bagrow"><small>Сумка</small>${cells}</div>${tip}`;
 }
 const useRow = d => { const s = S(), full = s.jobs.length >= Game.benches(), can = Game.canCraft(d.id), have = Game.has(d.id); return `<div class="card rec"><button class="link" data-a="item" data-v="${d.id}" aria-label="${d.name}">${Art.item(d.id)}</button><div class="grow"><b>${d.name}</b>${have ? ` <small>есть ${have}</small>` : ''}<br><small>${d.text}</small>${need(d.rec)}</div><div class="for"><small>${time(Game.jobTime(d.id) / Game.craftSpeed())}</small></div>${btn('craft', d.id, 'Сделать', { cls: can && !full ? 'hot' : '', dis: full || !can })}</div>`; };
@@ -530,11 +528,9 @@ const A = {
   pickcls(v) { if (!Game.pickClass(v)) return Sound.fx('no'); Sound.fx('unlock'); toast(`${Art.face({ cls: v, ln: D.jobs[v].line, f: 0, laws: [] }, 'sm')}${D.jobs[v].name} ждёт в таверне`, 'unlock'); },
   picknode(v) { const [id, k] = v.split('|'); if (!Game.learnNode(+id, k)) return Sound.fx('no'); Sound.fx('unlock'); ui.stack = []; Scene.show(ui.zone); toast(`${Art.node(k, 'sm')}${esc(Game.hero(+id).name)}: ${D.nodes[k].name}`); draw(); },
   go2(v) { const [t, m] = v.split('|'); ui.stack = []; ui.tab = t; ui.fm = m; }, qn(v) { ui.qn = +v; }, fz(v) { ui.fz = v; },
-  bagsel(v) { const i = +v; ui.use = ui.use && ui.use.z === ui.zone && ui.use.i === i ? null : { z: ui.zone, i }; if (ui.use) setTimeout(() => { const c = document.querySelector('.bagrow + .card'); if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 0); },
+  bagsel(v) { const i = +v; ui.use = ui.use && ui.use.z === ui.zone && ui.use.i === i ? null : { z: ui.zone, i }; if (ui.use) $('scene').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   tobag(z) { goZone(z); A.tab('field'); },
   resize(v) { const [it, z] = v.split('|'); if (Game.resize(it, z)) { Sound.fx('craft'); ui.stack.pop(); open('item', D.resized(it, z)); } else Sound.fx('no'); },
-  bagon(v) { const [i, k, id] = v.split('|'), ok = Game.useBag(ui.zone, +i, k === 'h' ? { hero: +id } : { foe: +id }); Sound.fx(ok ? 'unlock' : 'no'); const b = Game.bagOf(ui.zone)[+i]; if (!b || !b.n) ui.use = null; },
-  usebag(v) { if (Game.useBag(ui.zone, +v, null)) { Sound.fx('unlock'); const b = Game.bagOf(ui.zone); if (!b[+v] || !b[+v].n) ui.use = null; } else Sound.fx('no'); },
   bagout(v) { Game.bagTake(ui.zone, +v); ui.use = null; },
   bagput(v) { const [i, it] = v.split('|'); Game.bagPut(ui.zone, +i, it); ui.use = null; back(); },
   sworn(v) { const [id, k] = v.split('|'); Game.setSworn(+id, k); },
@@ -591,9 +587,13 @@ document.addEventListener('click', e => {
   if ('ask' in b.dataset && ui.arm !== id) { ui.arm = id; clearTimeout(armT); armT = setTimeout(() => { ui.arm = null; refresh(); }, 3000); Sound.fx('click'); return refresh(); }
   ui.arm = null; Sound.fx('click'); A[b.dataset.a](b.dataset.v); if (Game.s) refresh();
 });
-$('scene').addEventListener('click', e => { const t = Scene.hit(e.clientX, e.clientY); if (!t) return;
-  if (ui.use && ui.use.z === ui.zone && !ui.stack.length) { const b = Game.bagOf(ui.zone)[ui.use.i], on = b && D.items[b.it].use.on; if (on === 'hero' && t.hero || on === 'foe' && t.foe) { const ok = Game.useBag(ui.zone, ui.use.i, t.hero ? { hero: t.hero } : { foe: +t.foe.split(':')[1] }); Sound.fx(ok ? 'unlock' : 'no'); if (!Game.bagOf(ui.zone)[ui.use.i]) ui.use = null; refresh(); return; } } Sound.fx('click'); A.open(t.pet ? 'pet|' + t.pet : t.hero ? 'hero|' + t.hero : t.skill ? 'skill|' + t.skill : 'foe|' + t.foe); refresh(); });
-$('scene').addEventListener('pointermove', e => { $('scene').style.cursor = Scene.hit(e.clientX, e.clientY) ? 'pointer' : ''; });
+// расходник выбран: подсвеченный персонаж по клику его получает. Клик мимо ничего не открывает и выбор не сбивает
+const aiming = () => ui.use && ui.use.z === ui.zone && !ui.stack.length;
+Scene.setAim(() => Game.s && aiming() ? Game.bagTargets(ui.zone, ui.use.i) : []);
+$('scene').addEventListener('click', e => {
+  if (aiming() && Scene.aiming) { const v = Scene.target(e.clientX, e.clientY), ok = v && Game.useBag(ui.zone, ui.use.i, v.side ? { foe: v.u } : { hero: v.id }); Sound.fx(ok ? 'unlock' : 'no'); if (ok) ui.use = null; refresh(); return; }
+  const t = Scene.hit(e.clientX, e.clientY); if (!t) return; Sound.fx('click'); A.open(t.pet ? 'pet|' + t.pet : t.hero ? 'hero|' + t.hero : t.skill ? 'skill|' + t.skill : 'foe|' + t.foe); refresh(); });
+$('scene').addEventListener('pointermove', e => { $('scene').style.cursor = (Scene.aiming ? Scene.target(e.clientX, e.clientY) : Scene.hit(e.clientX, e.clientY)) ? 'pointer' : ''; });
 document.addEventListener('input', e => { if (e.target.id.startsWith('v-')) { S().opt[e.target.id.slice(2)] = +e.target.value; Sound.levels(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'name') document.querySelector('[data-a=rename]').click(); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('lk')) { e.preventDefault(); e.target.click(); } });
