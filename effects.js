@@ -73,6 +73,7 @@ D.levels = () => { D.sizes(); for (const d of [...Object.values(D.items), ...D.s
   }
 } }; D.levels();
 // Цена улучшения: половина материалов рецепта за каждый уровень и монеты
-D.upg = id => { const l = D.lvl(id), d = D.items[D.baseId(id)]; if (l >= D.MAXL) return null; const mats = {}; for (const m in d.rec || { iron: 12, wood: 20 }) if (!D.items[m].quest) mats[m] = Math.ceil((d.rec ? d.rec[m] : { iron: 12, wood: 20 }[m]) * .5 * l); if (mats.tongue) mats.tongue = 1; return { to: D.baseId(id) + '~' + (l + 1), mats, coin: Math.round(d.price * .5 * l) }; };
+// редкий материал из задания нужен ещё дважды: на третью и на пятую ступень вещи
+D.upg = id => { const l = D.lvl(id), d = D.items[D.baseId(id)]; if (l >= D.MAXL) return null; const mats = {}; for (const m in d.rec || { iron: 12, wood: 20 }) if (D.items[m].quest) { if (l === 2 || l === 4) mats[m] = 1; } else mats[m] = Math.ceil((d.rec ? d.rec[m] : { iron: 12, wood: 20 }[m]) * .5 * l); if (mats.tongue) mats.tongue = 1; return { to: D.baseId(id) + '~' + (l + 1), mats, coin: Math.round(d.price * .5 * l) }; };
 }
 Object.assign(D.lore, { mring: 'Первое кольцо мага. Жмёт всем одинаково.', well: 'В пустоши нет моря, а прилив в чаше есть. Спорить с ней бесполезно.', mcrown: 'Его носили ночные сторожа фонаря. Спать в нём неудобно, так и задумано.', inkw: 'Агния писала ею письма, которые некому отправить. Чернила не кончились, адресаты тоже.' });
