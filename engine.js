@@ -98,6 +98,9 @@ const Game = (() => {
     for (const e of D.full(h.laws || [])) eat(D.laws[e].law); for (const k in h.eq) { const d = D.items[h.eq[k]]; if (d) { eat(d.law); eat(d.lawAll); } }
     for (const m of mates || []) for (const k in m.eq) { const d = D.items[m.eq[k]]; if (d) eat(d.lawAll); } return o;
   }
+  // свитки силы, ловкости и ума поднимают саму характеристику всему отряду: и в бою, и в историях
+  const SBUF = { hardy: 'con', nimble: 'dex', wise: 'int' }, SBUP = .2; let plain = false;
+  const sbuf = h => { const z = !plain && s.parties && where(h.id), b = z && P(z).buf || {}; return Object.fromEntries(Object.keys(SBUF).map(k => [SBUF[k], b[k] ? 1 + SBUP : 1])); };
   function stats(h, mates) {
     const c = cls(h), L = line(h), W = laws(h, mates), T = TIER[rank(h) - 1] || 1.6, mul = {}, plus = {}, sp = 1 + spark(h);
     const eat = m => { if (!m) return; for (const k in m.mul) mul[k] = (mul[k] || 1) * m.mul[k]; for (const k in m.add) plus[k] = (plus[k] || 0) + m.add[k]; };
@@ -107,7 +110,7 @@ const Game = (() => {
     const g = { atk: 0, hp: 0, def: 0, mdef: 0, con: 0, dex: 0, int: 0, crit: 0, dodge: 0, light: 0, mana: 0, heal: 0, regen: 0, leech: 0, first: 0 };
     for (const k in h.eq) { const it = D.items[h.eq[k]]; if (it) { const m = loves(h, it.id) ? 1.1 : 1; for (const q in it.st) g[q] += it.st[q] * (it.st[q] >= 2 ? m : 1); } }
     const u = h.up || {}, uk = 1 + (h.lv - 1) * .08; g.light += (u.light || 0) * 2; // подарки из историй растут вместе с героем
-    const con = b[0] + g.con + (u.con || 0) * uk, dex = b[1] + g.dex + (u.dex || 0) * uk, int = b[2] + g.int + (u.int || 0) * uk, p = c.pas;
+    const sb = sbuf(h), up1 = (v, k) => v > 0 ? v * sb[k] : v, con = up1(b[0] + g.con + (u.con || 0) * uk, 'con'), dex = up1(b[1] + g.dex + (u.dex || 0) * uk, 'dex'), int = up1(b[2] + g.int + (u.int || 0) * uk, 'int'), p = c.pas;
     const neg = { int: int < 0, dex: dex < 0, con: con < 0, luck: g.crit + A('crit') <= -1 }, pos = v => Math.max(0, v), mainV = L.main === 2 && neg.int ? -int * .25 : pos([con, dex, int][L.main]), brute = (neg.int ? 1.5 : 1) * (neg.con ? 1.25 : 1);
     const hp = Math.max(10, Math.round((22 + pos(con) * 6.5 + g.hp) * (1 + up('drill') * .04) * X('hp') * sp * (neg.con ? .5 : 1))), def = L.def * T + g.def + A('def'), mdef = L.mdef * T + g.mdef, crit = neg.luck ? 0 : Math.max(0, .05 + pos(dex) * .003 + g.crit + (p.crit || 0) + (W.crit || 0) + A('crit'));
     return {
@@ -825,7 +828,7 @@ const Game = (() => {
     const h = hero(p.tale.h); if (!h) return 0; if (x.stat === 'sure' || x.stat === 'pay' || x.stat === 'el') return 1;
     const a = stats(h, mates(h, p.ids)), T = TIER[rank(h) - 1] || 1.6, n = h.lv - 1, base = [0, .74, .56, .38][x.v];
     const q = x.stat === 'con' ? a.con / ((6.5 + 1.1 * n) * T) : x.stat === 'dex' ? a.dex / ((6.2 + .95 * n) * T) : x.stat === 'int' ? a.int / ((4.5 + .55 * n) * T) : x.stat === 'light' ? .75 + alive(p.units).reduce((v, u) => v + u.a.light, 0) * .035 : .8 + a.crit * 1.6;
-    const bk = { con: 'hardy', dex: 'nimble', int: 'wise', light: 'lucky' }[x.stat] || 'lucky', bq = p.buf && (p.buf[bk] || p.buf.lucky) ? 1.6 : 1; // зелья и свитки на удачу и характеристики
+    const bq = p.buf && p.buf.lucky ? 1.6 : 1; // свиток удачи помогает любой проверке, остальные свитки уже подняли саму характеристику
     return clamp(base * Math.pow(q * bq, .5), .12, .95);
   }
   const owner = (p, e) => p.ids.map(hero).find(h => skillOf(h).els.includes(e) || (h.laws || []).includes(e));
@@ -906,7 +909,7 @@ const Game = (() => {
     const d = act(p);
     if (!alive(p.foes).length) {
       if (p.place) return beaten(p) + d;
-      s.tot.waves++; for (const b in p.buf) if (!--p.buf[b]) delete p.buf[b]; if (p.fell) { if ((s.cnt.safe || 0) < 8) s.cnt.safe = 0; } else cnt('safe'); p.fields = []; p.lit = 0; p.corpse = Math.min(2, p.corpse || 0); for (const k in p.fix || {}) if (p.fix[k] > 0) p.fix[k]--;
+      s.tot.waves++; { let sb = 0; for (const b in p.buf) if (!--p.buf[b]) { delete p.buf[b]; if (SBUF[b]) sb = 1; } if (sb) p.ids.forEach(i => refresh(hero(i))); } if (p.fell) { if ((s.cnt.safe || 0) < 8) s.cnt.safe = 0; } else cnt('safe'); p.fields = []; p.lit = 0; p.corpse = Math.min(2, p.corpse || 0); for (const k in p.fix || {}) if (p.fix[k] > 0) p.fix[k]--;
       p.units.forEach(x => { x.mob = (x.mob || []).filter(m => x.hp > 0 && ['beast', 'mech'].includes(petKind(m.k).life)); const seen = {}, h = hero(x.id); // звери и машины идут дальше, нежить и двойники остаются в бою
         for (const m of x.mob) if (petKind(m.k).life === 'beast') { m.hp = Math.min(m.hpm, m.hp + Math.round(m.hpm * .35)); if (h && !seen[m.k]) { seen[m.k] = 1; const b = (h.pets = h.pets || {})[m.k] = h.pets[m.k] || { w: 0 }; b.w++; } } petSync(p, x); });
       const z = s.zones[p.z] = s.zones[p.z] || { best: 0, open: 1 };
@@ -1024,7 +1027,7 @@ const Game = (() => {
     if (U.shift) for (const h of hs) for (const k of Object.keys(h.st)) if (!D.status[k].good) { const q = h.st[k], f = pick(alive(p.foes).filter(v => !v.inv)); cure(p, h, k, 'сброшено'); if (f) afflict(p, M, f, k, q.t, 0, q.v); }
     if (U.hush) for (const t of [...hs, ...fs]) put(t, 'silence', U.hush);
     if (U.light) p.lit = (p.lit || 0) + U.light;
-    if (U.buf) { p.buf = p.buf || {}; p.buf[U.buf] = (p.buf[U.buf] || 0) + (U.n || 5); }
+    if (U.buf) { p.buf = p.buf || {}; p.buf[U.buf] = (p.buf[U.buf] || 0) + (U.n || 5); if (SBUF[U.buf]) p.ids.forEach(i => refresh(hero(i))); }
     { const th = U.on === 'hero' && ts[0] && fxv(ts[0], 'thrifty'); if (!(th && R() < th.v)) --x.n; else log(p, 'heal', `${ts[0].name} приберёг расходник.`); } delete p.rep[0]; ev(p, { e: 'sync' }); s.tot.used = (s.tot.used || 0) + 1;
     if (fight && !alive(p.foes).length) p.t = Math.min(p.t || 0, .3);
     return true;
@@ -1145,7 +1148,8 @@ const Game = (() => {
   }
   function claim(id) { const q = D.quests.find(x => x.id === id); if (!q || s.qd[id] || !questOpen(q) || !questDone(q)) return false; for (const m in q.pay) take(m, q.pay[m]); s.qd[id] = 1; s.coin += q.give.coin || 0; if (q.give.item) add(q.give.item[0], q.give.item[1], 1); if (q.rep && s.rq) { s.rq.done = 1; s.rqT = s.tot.time + 7200 + 1800 * D.zoneOrder.filter(k => !D.zones[k].raid).indexOf(q.zone); } openQuests(); return q; }
   // лучший состав: перебирает сочетания и учитывает, кто с кем ладит
-  function bestTeam(z) {
+  function bestTeam(z) { plain = true; try { return bestTeam0(z); } finally { plain = false; } } // временный бонус от свитков не считается
+  function bestTeam0(z) {
     const n = psize(z), l = s.heroes.filter(h => { const w = where(h.id); return !w || w === z; }).map(h => [h, power(h)]).sort((a, b) => b[1] - a[1]).slice(0, 10); let best = [], bv = -1;
     const go = (i, t) => { if (t.length === n || i === l.length) { const hs = t.map(x => x[0]), v = t.reduce((a, [h, pw]) => a + pw * (1 + mood(h, hs.filter(q => q !== h)).v * .04), 0) * (hs.some(h => cls(h).pas.mend) ? 1.15 : 1); if (v > bv) { bv = v; best = hs; } return; } go(i + 1, [...t, l[i]]); if (l.length - i - 1 + t.length >= n) go(i + 1, t); };
     go(0, []); return best.map(h => h.id);

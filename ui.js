@@ -77,7 +77,7 @@ const GOT = { // что случилось, короткими плашками
   buf: (k, n) => [k === 'curse' ? 'r' : 'g', `${BUF[k]}, ${n} ${plural(n, 'волна', 'волны', 'волн')}`], way: n => [n > 0 ? 'g' : 'r', n > 0 ? `Вперёд на ${n} ${plural(n, 'волну', 'волны', 'волн')}` : `Назад на ${-n} ${plural(-n, 'волну', 'волны', 'волн')}`],
   up: (k, _, h) => ['y', `${esc(h.name)}: ${D.taleStat[k]} навсегда выше`], amb: () => ['r', 'Впереди засада'], boss: b => ['r', `Дорога ведёт сюда: ${D.places[b].name}`], wipe: () => ['r', 'Отряд пал'],
 };
-const BUF = { brave: 'Урон +25%', tough: 'Урон по отряду −25%', swift: 'Отряд ходит раньше', curse: 'Урон −20%', hurt: 'Ранены: урон −20%, получают +15%', lucky: 'Удача в историях', hardy: 'Сила в историях', nimble: 'Ловкость в историях', wise: 'Ум в историях' };
+const BUF = { brave: 'Урон +25%', tough: 'Урон по отряду −25%', swift: 'Отряд ходит раньше', curse: 'Урон −20%', hurt: 'Ранены: урон −20%, получают +15%', lucky: 'Удача в историях', hardy: 'Телосложение +20%', nimble: 'Ловкость +20%', wise: 'Интеллект +20%' };
 function taleInfo(p) {
   const t = p.tale, o = Game.story(t.id), h = Game.hero(t.h), r = t.res; if (!o || !h) return '';
   const head = `<div class="line"><h2 class="grow">${o.name}</h2>${o.need ? '<span class="tag">Продолжение</span>' : ''}</div>`;
