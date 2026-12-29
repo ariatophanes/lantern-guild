@@ -23,7 +23,7 @@ const Scene = (() => {
   let petN = 0; // когда существ много, они мельче и подписаны короче: иначе строй не читается
   const petName = k => { const K = Game.petKind(k), h = D.helpers && D.helpers[k.replace(/^m_/, '')]; return PETN[k] || (K.name !== 'Помощник' ? K.name : typeof h === 'string' ? h : K.name); };
   let petSig = '', petAt = {};
-  let formN = 0, formS = 1;
+  let formN = 0, formS = 1, formB = 1; // formB: на узком экране бойцы крупнее, иначе на телефоне их не разглядеть
   function petSpots(dt) { // общий строй: герои и их существа занимают одинаковые места, существо встаёт сразу за хозяином
     const RK = { front: 0, mid: 1, back: 2 }, rk = v => { const h = Game.hero(v.id); return h ? RK[Game.posOf(h)] : 1; }, hs = [...V.values()].filter(v => !v.side).map((v, i) => [v, rk(v), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]), c = W / 2, seen = new Set(), // герои встают по выбранным местам: передние ближе к врагу
       e = calm.matches ? 1 : Math.min(1, dt * 8); petN = hs.reduce((n, v) => n + (v.down || !v.mob ? 0 : v.mob.length), 0);
@@ -37,8 +37,8 @@ const Scene = (() => {
         const at = (k, j) => [c - 26 - k * dx, Math.round(y0 + j * dy - (k % 2 ? 14 : 0))], free = [], used = new Set(), colN = {}, hc = []; for (let q = 0; q < H; q++) { const k = H <= cols ? q : Math.floor(q * cols / H), j = colN[k] = (colN[k] || 0) + 1; hc.push([k, j - 1]); used.add(k + ',' + (j - 1)); } for (let j = 0; j < r; j++) for (let k = 0; k < cols; k++) if (!used.has(k + ',' + j)) free.push([k, j]); // герои занимают первые места по рядам, остальное достаётся существам
         let hi = -1; L.forEach((u, i) => { if (typeof u !== 'string') { hi++; cells[i] = at(hc[hi][0], hc[hi][1]); return; }
           let b = 0, bc = 1e9; free.forEach(([k, j], q) => { const cost = Math.abs(k - hc[hi][0]) * 3 + j; if (cost < bc) { bc = cost; b = q; } }); const [k, j] = free.splice(b, 1)[0] || [cols - 1, r - 1]; cells[i] = at(k, j); }); }
-      formS = n <= 6 ? 1 : n <= 9 ? .9 : .8;
-      L.forEach((u, i) => { if (typeof u === 'string') petAt[u] = cells[i]; else { u.x0 = cells[i][0]; u.y0 = cells[i][1]; u.s = (u.s0 = u.s0 || u.s) * formS; if (u.nw) { u.x = u.x0; u.y = u.y0; u.nw = 0; } } }); }
+      formS = n <= 6 ? 1 : n <= 9 ? .9 : .8; formB = W < 280 ? (n <= 5 ? 1.28 : 1.12) : 1;
+      L.forEach((u, i) => { if (typeof u === 'string') petAt[u] = cells[i]; else { u.x0 = cells[i][0]; u.y0 = cells[i][1]; u.s = (u.s0 = u.s0 || u.s) * formS * formB; if (u.nw) { u.x = u.x0; u.y = u.y0; u.nw = 0; } } }); }
     for (const v of hs) { v.x += (v.x0 - v.x) * e; v.y += (v.y0 - v.y) * e; v.pets = []; v.pl = Math.max(0, (v.pl || 0) - dt * 4); if (v.down || !v.mob) continue;
       v.mob.forEach((mm, i) => { const [k, pc, hp, hpm] = mm.split('|'), key = v.u + ':' + i + ':' + k, best = petAt[key] || [v.x0, v.y0]; seen.add(key); let q = PS.get(key); if (!q) PS.set(key, q = { x: best[0], y: best[1], a: 0, fl: 0, pl: 0 });
         q.x += (best[0] - q.x) * e; q.y += (best[1] - q.y) * e; q.a = Math.min(1, q.a + dt * 4); q.fl = Math.max(0, q.fl - dt * 6); q.pl = Math.max(0, (q.pl || 0) - dt * 4);
@@ -49,7 +49,7 @@ const Scene = (() => {
   function addSide(list, side, pop) {
     if (!list.length) return; const sp = spots(list, side);
     list.forEach((u, i) => { const spr = side ? Art.ofFoe(u.key) : heroPic(u);
-      if (!side) petSig = ''; V.set(u.u, { u: u.u, id: u.id, key: u.key, side, nw: 1, spr, x: sp[i][0], y: sp[i][1], x0: sp[i][0], y0: sp[i][1], vis: 1, lift: 1, hp: u.hp, sh: u.hp, hpm: u.hpm, mp: u.mp, cost: u.cost || 50, mana: u.a && u.a.mana, st: Object.keys(u.st), sd: { ...u.st }, mob: (u.mob || []).filter(m => m.hpm).map(m => m.k + '|' + Math.max(1, Math.round(m.hp / m.hpm * 100)) + '|' + Math.max(0, Math.round(m.hp)) + '|' + m.hpm), ward: u.ward || 0, wm: u.ward || 0, fly: u.fly, boss: u.boss, s: spr.k * (u.boss ? 1.9 : 1.1) * (u.size || 1), ox: 0, oy: 0, fl: 0, a: pop ? 0 : 1, ph: Math.random() * 6, el: side ? '' : u.cls, name: u.name, rank: side ? 1 : heroRank(u), down: u.hp <= 0 }); });
+      if (!side) petSig = ''; V.set(u.u, { u: u.u, id: u.id, key: u.key, side, nw: 1, spr, x: sp[i][0], y: sp[i][1], x0: sp[i][0], y0: sp[i][1], vis: 1, lift: 1, hp: u.hp, sh: u.hp, hpm: u.hpm, mp: u.mp, cost: u.cost || 50, mana: u.a && u.a.mana, st: Object.keys(u.st), sd: { ...u.st }, mob: (u.mob || []).filter(m => m.hpm).map(m => m.k + '|' + Math.max(1, Math.round(m.hp / m.hpm * 100)) + '|' + Math.max(0, Math.round(m.hp)) + '|' + m.hpm), ward: u.ward || 0, wm: u.ward || 0, fly: u.fly, boss: u.boss, s: spr.k * (u.boss ? 1.9 : 1.1 * (side && W < 280 ? 1.2 : 1)) * (u.size || 1), ox: 0, oy: 0, fl: 0, a: pop ? 0 : 1, ph: Math.random() * 6, el: side ? '' : u.cls, name: u.name, rank: side ? 1 : heroRank(u), down: u.hp <= 0 }); });
   }
   function rebuild(pop) { V.clear(); const p = Game.party(z); if (!p) return; addSide(p.units, 0, false); addSide(p.foes, 1, pop); }
   let sky = '', drip = 0;
@@ -233,7 +233,7 @@ const Scene = (() => {
       if (aimS.has(v.u)) { const o = Art.dye(v.spr, '#ffcf5c'); g.globalAlpha = calm.matches ? .9 : .7 + Math.sin(T * 6) * .3; for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) g.drawImage(o, -w / 2 + dx, -h + dy, w, h); g.globalAlpha = v.a * v.vis; }
       g.drawImage(v.spr, -w / 2, -h, w, h); for (const k of ['chill', 'poison']) if (v.st.includes(k)) { g.globalAlpha = .34 * v.a; g.drawImage(Art.dye(v.spr, k === 'chill' ? '#6fd0ff' : '#7fd02a'), -w / 2, -h, w, h); g.globalAlpha = v.a * v.vis; break; } if (v.fl > 0) { g.globalAlpha = v.fl * .85 * v.a; g.drawImage(Art.flash(v.spr), -w / 2, -h, w, h); }
       g.restore(); g.globalAlpha = 1; if (!v.down) marks(v, x, y + fly, w, h, dt);
-      v.mobAt = []; if (!v.down) for (const t of v.pets || []) { const m = t.k, q = t.q, air = AIR.includes(m), twin = m === 'm_twin', img = twin ? v.spr : Art.fxOf(m), ms = twin ? v.s : (m === 'ghost' ? .9 : 1) * formS, lg = Math.max(v.pl || 0, q.pl || 0), mw = img.width * ms, mh = img.height * ms; // двойник выглядит как хозяин
+      v.mobAt = []; if (!v.down) for (const t of v.pets || []) { const m = t.k, q = t.q, air = AIR.includes(m), twin = m === 'm_twin', img = twin ? v.spr : Art.fxOf(m), ms = twin ? v.s : (m === 'ghost' ? .9 : 1) * formS * formB, lg = Math.max(v.pl || 0, q.pl || 0), mw = img.width * ms, mh = img.height * ms; // двойник выглядит как хозяин
         const px = q.x + (lg ? Math.sin(lg * Math.PI) * 12 : 0), py = q.y - (air ? 10 : 0), mb = calm.matches ? 0 : Math.sin(T * (air ? 5 : 2.6) + q.x) * (air ? 2 : .9);
         g.globalAlpha = q.a * .35; g.fillStyle = '#081012'; g.beginPath(); g.ellipse(px, q.y, mw * .34, 2.6, 0, 0, 7); g.fill();
         g.save(); g.translate(px, py + mb); if (!twin) g.scale(-1, 1); g.globalAlpha = q.a * (m === 'ghost' ? .8 : twin ? .8 : 1); g.drawImage(img, -mw / 2, -mh, mw, mh); if (twin) { g.globalAlpha = q.a * .3; g.drawImage(Art.dye(img, '#8fd0ff'), -mw / 2, -mh, mw, mh); } if (q.fl > 0) { g.globalAlpha = q.fl * .85 * q.a; g.drawImage(Art.flash(img), -mw / 2, -mh, mw, mh); } g.restore(); g.globalAlpha = 1;

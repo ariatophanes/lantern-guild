@@ -141,10 +141,10 @@ const Game = (() => {
   const loves = (h, it) => temper(h).yes.some(t => tagged(h, it, t));
   const whim = (h, it) => !(h.ok && h.ok[D.baseId(it)]) && !(h.ch === 'proud' && h.lv < 6) && !loves(h, it) && temper(h).no.some(t => tagged(h, it, t)); // откажется ли герой
   const bribe = it => Math.max(5, Math.round(D.items[it].price * .4));
-  function persuade(h, it, pay) { // уговоры: шанс растёт с каждой попыткой, монеты действуют сразу
+  function persuade(h, it, pay) { // уговорить можно один раз на вещь: не вышло, дальше только монеты
     if (pay) { if (s.coin < bribe(it)) return false; s.coin -= bribe(it); }
-    h.no = h.no || {}; h.no[it] = (h.no[it] || 0) + 1; if (!pay && R() > h.no[it] * .35) return false;
-    h.ok = h.ok || {}; h.ok[D.baseId(it)] = 1; delete h.no[it]; cnt('talk'); return true;
+    const b = D.baseId(it); h.no = h.no || {}; if (!pay) { if (h.no[b] || h.no[it]) return false; if (R() > .4) { h.no[b] = 1; return false; } }
+    h.ok = h.ok || {}; h.ok[b] = 1; delete h.no[b]; delete h.no[it]; cnt('talk'); return true;
   }
 
   // ---------- бой ----------

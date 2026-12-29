@@ -128,7 +128,7 @@ B2('squad', 'Плац', 'Сколько героев идут в поход вм
 // Линии идут только от постройки к той, что прямо под ней, поэтому не пересекаются.
 const SEC = [
   ['lantern', [['beam', 2], ['glow', 1]], [['watch', 1], ['clock', 2]], [['archive', 3], ['observ', 1]], [['sonnik', 4], ['relic', 2]]],
-  ['barracks', [['drill', 2], ['arms', 1]], [['mend', 1], ['chapel', 1]], [['squad', 1], ['raidhq', 3]], [['library', 3], ['mentor', 1]]],
+  ['barracks', [['drill', 2], ['arms', 1]], [['mend', 1], ['chapel', 1]], [['squad', 0], ['raidhq', 3]], [['library', 3], ['mentor', 1]]],
   ['apoth', [['pouch', 1], ['kitchen', 1]], [['camp', 1], ['bath', 1]], [['scout', 2], ['trophy', 1]], [['stable', 1], ['barn', 1]]],
   ['tavern', [['recruit', 1], ['well', 1]], [['rooms', 2], ['wardrobe', 1]], [['farewell', 2], ['fame', 1]], [['board', 1], ['caravan', 2]]],
   ['storage', [['shop', 2], ['clerk', 1]], [['barker', 2], ['auction', 1]], [['scales', 2], ['changer', 2]], [['carts', 1], ['backdoor', 1]]],
