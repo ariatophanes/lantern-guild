@@ -66,6 +66,7 @@ const Scene = (() => {
     if (acts.length > 7) { skips++; flush(); }
   }
   function flush() { acts = []; cur = null; rebuild(false); }
+  function renew() { Art.drop(); shadeKey = ''; const us = unitsNow(); for (const v of V.values()) { const u = v.side ? 0 : us.find(q => q.u === v.u); if (v.side) v.spr = Art.ofFoe(v.key); else if (u) v.spr = heroPic(u); } }
   const P = (x, y, vx, vy, col, life, s = 1.5, gr = 0) => { if (fx.length < 260 && !calm.matches) fx.push({ x, y, vx, vy, col, t: 0, life, s, gr }); };
   const burst = (x, y, col, n, sp = 40) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, v = sp * (.4 + Math.random()); P(x, y, Math.cos(a) * v, Math.sin(a) * v - 12, col, .35 + Math.random() * .3, 1 + Math.random() * 1.5, 90); } };
   const mid = v => [v.x + v.ox, v.y + (v.oy || 0) * (cur && cur.blink ? 1 : 0) - v.spr.height * v.s * .45 - (v.fly ? 14 * v.lift : 0)];
@@ -335,5 +336,5 @@ const Scene = (() => {
     const l = [...V.values()].filter(v => v.a > .2 && Math.abs(x - v.x) < 24 && y > v.y - v.spr.height * v.s - (v.st.length || v.ward > 0 ? 42 : 26) && y < v.y + 10).sort((a, b) => Math.hypot(a.x - x, a.y - 20 - y) - Math.hypot(b.x - x, b.y - 20 - y))[0];
     return l ? l.side ? { foe: l.key + ':' + l.u } : { hero: l.id } : null;
   }
-  return { init, show, feed, fit, hit, target, setAim: f => aim = f, get aiming() { return aimed().size > 0; }, get zone() { return z; }, get busy() { return !!(cur && cur.sk); }, get skips() { return skips; } };
+  return { init, renew, show, feed, fit, hit, target, setAim: f => aim = f, get aiming() { return aimed().size > 0; }, get zone() { return z; }, get busy() { return !!(cur && cur.sk); }, get skips() { return skips; } };
 })();

@@ -129,5 +129,6 @@ const Art = (() => {
   const signs = {}; const sign = k => signs[k] || (signs[k] = (() => { const c = mk(10, 10), g = c.getContext('2d'); I['s_' + k].forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') { g.fillStyle = ch === '1' ? D.status[k].col : '#fff'; g.fillRect(x, y, 1, 1); } })); return c; })());
   const bgc = {}; // земля без своего фона берёт чужой и перекрашивает его: один раз, в запас
   function bgOf(z) { if (bgs[z]) return bgs[z]; const Z = D.zones[z] || {}, b = bgs[Z.bg] || bgs.forest; if (!Z.bgTint || !b.width) return b; if (!bgc[z]) { const c = mk(b.width, b.height), g = c.getContext('2d'); g.drawImage(b, 0, 0); g.globalCompositeOperation = 'color'; g.fillStyle = Z.bgTint[0]; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; g.fillStyle = Z.bgTint[1]; g.fillRect(0, 0, c.width, c.height); bgc[z] = c; } return bgc[z]; }
-  return { ready, sign, hero, node, node8: k => sprite(upic(k)), fxOf, ofFoe, flash, dye, item, icon, face, foe, bg: bgOf, pic: sprite, tale: (k, cls) => show(k, cls), mk };
+  const drop = () => { for (const o of [cache, bgc, signs, urls]) for (const k in o) delete o[k]; }; // телефон в фоне стирает нарисованные холсты: забыть их и нарисовать заново из атласа
+  return { ready, drop, sign, hero, node, node8: k => sprite(upic(k)), fxOf, ofFoe, flash, dye, item, icon, face, foe, bg: bgOf, pic: sprite, tale: (k, cls) => show(k, cls), mk };
 })();

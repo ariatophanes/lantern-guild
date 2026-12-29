@@ -663,7 +663,8 @@ async function start(d) {
   if (ui.book && !BOOK[ui.book]) ui.book = '';
   if (!loaded) newGame(); else { if (!S().zones[ui.zone]) ui.zone = 'forest'; const away = Math.max(0, (Date.now() - S().t) / 1000); Scene.show(ui.zone); if (away > 5) catchUp(away); }
   last = Date.now(); draw(); Scene.init($('scene')); setInterval(frame, 100);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); addEventListener('pagehide', save); wide.addEventListener('change', () => { if (!wide.matches) return refresh(); refresh(); });
+  const wake = () => { Scene.renew(); setTimeout(Scene.renew, 1200); }; // второй раз для телефонов, где видеопамять оживает не сразу
+  document.addEventListener('visibilitychange', () => document.hidden ? save() : wake()); addEventListener('pageshow', e => { if (e.persisted) wake(); }); $('scene').addEventListener('contextrestored', wake); addEventListener('pagehide', save); wide.addEventListener('change', () => { if (!wide.matches) return refresh(); refresh(); });
 }
 window.claude?.hot?.snapshot(() => ({ save: Game.s && Game.save(), ui: { tab: ui.tab, zone: ui.zone, hero: ui.hero, guild: ui.guild, book: ui.book } }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
