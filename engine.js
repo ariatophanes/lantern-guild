@@ -352,7 +352,7 @@ const Game = (() => {
     if (L.cut && d.hp > 0 && R() < L.cut) afflict(p, a, d, 'bleed', 3, o.i);
     if (o.c && d.hp > 0) infect(p, a, d, o.c, L.pack && o.w === 'pet' ? 1 : o.load || 1, o.i);
     if (re.includes('boom')) burst(p, a, d, o.i);
-    if (re.includes('feast')) heal(p, a, a, a.hpm * .08);
+    if (re.includes('feast')) heal(p, a, a, a.hpm * .08, 0, `«${D.react.feast.name}»`);
     if (d.st.link) share(p, a, d, dm, o.i);
     if (re.includes('flash')) leap(p, a, d, dm, o.i);
     if (a.L.twinhit && o.w !== 'pet' && d.side !== a.side) { const x = pick(alive(d.side ? p.foes : p.units).filter(q => q !== d)); if (x) raw(p, a, x, dm * a.L.twinhit, 'mirror', o.i); }
@@ -395,7 +395,7 @@ const Game = (() => {
   function lost(p, a, m, gone) { // помощник уходит: его прогнали (1) или убили (2)
     if (gone === 2 && a.L.rebuild && petKind(m.k).life === 'mech' && a.hp > 0) (a.away = a.away || []).push({ m: { ...m, hp: m.hpm }, n: 2 });
     if (gone === 1 && (a.L.rebuild || a.L.matriarch) && a.hp > 0) (a.away = a.away || []).push({ m: { ...m, t: Math.max(m.t, 3) }, n: a.L.matriarch ? 1 : 2 });
-    if (m.big && a.hp > 0) { if (a.L.boom) for (const x of alive(p.foes)) raw(p, a, x, a.a.atk * a.L.boom, 'burn'); if (a.L.mobheal) heal(p, a, a, a.hpm * a.L.mobheal, 1); }
+    if (m.big && a.hp > 0) { if (a.L.boom) for (const x of alive(p.foes)) raw(p, a, x, a.a.atk * a.L.boom, 'burn'); if (a.L.mobheal) heal(p, a, a, a.hpm * a.L.mobheal, 1, fromLaw(a, 'mobheal')); }
   }
   function affinity(d, els, load) { // слабое место: виды урона в умении героя против природы врага
     const e = D.enemies[d.key], w = e.weak.filter(x => els.includes(x)), h = e.hard.filter(x => els.includes(x)), f = s.soft[d.key] || (s.soft[d.key] = {});
@@ -411,7 +411,7 @@ const Game = (() => {
     mini: (p, a, f) => { const m = a.mp; release(p, a, { ...a.sk, c: { ...a.sk.c, shot: a.sk.c.shot * f.v, echo: 0, pet: 0, summon: 0, taunt: 0, raise: 0, mend: (a.sk.c.mend || 0) * f.v, ward: 0, charge: 0, linger: 0, mana: 0 } }); a.mp = m; },
     chaos: (p, a, f, t) => { const e = pick(D.essList), q = t.hp > 0 ? t : target(p, a); if (q) shoot(p, a, q, { c: D.ability([D.parts[e]], 1) }, .7, undefined, { sum: 0, reap: 0 }); },
     venom: (p, a, f, t) => t.hp > 0 && afflict(p, a, t, 'poison', 3), bleed: (p, a, f, t) => t.hp > 0 && afflict(p, a, t, 'bleed', 3), burnall: (p, a) => alive(p.foes).forEach(q => afflict(p, a, q, 'burn', 2)),
-    heal: (p, a, f) => heal(p, a, a, a.hpm * f.v), mend: (p, a, f) => { const w = alive(p.units).reduce((q, x) => x.hp / x.hpm < q.hp / q.hpm ? x : q, a); heal(p, a, w, a.a.atk * f.v * a.a.heal); },
+    heal: (p, a, f) => heal(p, a, a, a.hpm * f.v, 0, fromFx(f)), mend: (p, a, f) => { const w = alive(p.units).reduce((q, x) => x.hp / x.hpm < q.hp / q.hpm ? x : q, a); heal(p, a, w, a.a.atk * f.v * a.a.heal, 0, fromFx(f)); },
     mana: (p, a, f) => { a.mp = Math.min(a.cost || 50, a.mp + f.v); ev(p, { e: 'mana', d: a.u, mp: a.mp }); }, sheen: (p, a, f) => { a.sheen = f.v * a.sk.els.length; },
     echo: (p, a) => { const m = a.mp; if (alive(p.foes).length) release(p, a, a.sk); a.mp = m; },
     thorns: (p, a, f, t, x) => { if (!t || t.hp <= 0) return; const v = Math.max(1, Math.round(x * f.v)); t.hp = Math.max(0, t.hp - v); tally(p, a, 'd', v); ev(p, { e: 'dot', d: t.u, v, hp: t.hp, id: 'thorn' }); if (t.hp <= 0) die(p, t, a); },
@@ -422,7 +422,7 @@ const Game = (() => {
     avenger: (p, a, f, t) => { if (t !== a && a.hp > 0) a.aveng = f.v; },
     will: (p, a, f, t) => { if (t !== a) return; const x = alive(p.units).filter(q => q !== a).sort((q, w) => w.a.atk - q.a.atk)[0]; if (x) { x.heir = (x.heir || 0) + f.v * a.a.atk / Math.max(1, x.a.atk); log(p, 'skill', `${a.name} падает, и ${x.name} бьёт за двоих.`); ev(p, { e: 'item', d: x.u, id: f.id }); } },
     lastword: (p, a, f, t) => { if (t !== a || a.said || !alive(p.foes).length) return; a.said = 1; log(p, 'skill', `${a.name}: последнее слово.`); ev(p, { e: 'item', d: a.u, id: f.id }); DO.mini(p, a, f); },
-    feast: (p, a, f) => alive(p.units).forEach(x => heal(p, a, x, x.hpm * f.v, 1)),
+    feast: (p, a, f) => alive(p.units).forEach(x => heal(p, a, x, x.hpm * f.v, 1, fromFx(f))),
     manathief: (p, a, f, t) => { if (t.hp > 0 && t.mp > 0) t.mp = Math.max(0, t.mp - f.v); },
     disarm: (p, a, f, t) => { if (t.hp <= 0 || (t.dis || 0) >= 3) return; t.dis = (t.dis || 0) + 1; t.a = { ...t.a, atk: t.a.atk * (1 - f.v) }; ev(p, { e: 'unst', d: t.u, id: 'weak', txt: 'слабее' }); },
     fuse: (p, a, f, t) => { const q = t.hp > 0 && t.st.burn; if (!q) return; const v = q.v * Math.max(1, q.t) * f.v; cure(p, t, 'burn', 'вспыхнул'); raw(p, a, t, v, 'burn'); },
@@ -430,8 +430,8 @@ const Game = (() => {
     pin: (p, a, f, t) => { if (t.hp > 0 && !t.boss && R() < f.v) afflict(p, a, t, 'root', 1); },
     blind: (p, a, f) => alive(p.foes).forEach(q => { if (!q.boss && R() < f.v) afflict(p, a, q, 'weak', 2); }),
     order: (p, a, f) => { const x = alive(p.units).filter(q => q !== a).sort((q, w) => w.a.atk - q.a.atk)[0]; if (x) { x.mp = Math.min(x.cost || 50, x.mp + f.v); ev(p, { e: 'mana', d: x.u, mp: x.mp }); } },
-    slip: (p, a, f) => { if (a.fl7 || a.hp <= 0) return; a.fl7 = 1; DO.vanish(p, a); heal(p, a, a, a.hpm * f.v); ev(p, { e: 'item', d: a.u, id: f.id }); },
-    rally: (p, a, f, t) => { if (t !== a && a.hp > 0) heal(p, a, a, a.hpm * f.v); },
+    slip: (p, a, f) => { if (a.fl7 || a.hp <= 0) return; a.fl7 = 1; DO.vanish(p, a); heal(p, a, a, a.hpm * f.v, 0, fromFx(f)); ev(p, { e: 'item', d: a.u, id: f.id }); },
+    rally: (p, a, f, t) => { if (t !== a && a.hp > 0) heal(p, a, a, a.hpm * f.v, 0, fromFx(f)); },
     bastion: (p, a, f) => { if (a.fl8 || a.hp <= 0) return; a.fl8 = 1; DO.shieldall(p, a, f); alive(p.units).forEach(x => ev(p, { e: 'ward', d: x.u, v: x.ward })); ev(p, { e: 'item', d: a.u, id: f.id }); },
     hex: (p, a, f, t) => { if (t && t.side && t.hp > 0 && R() < f.v) afflict(p, a, t, 'weak', 2); },
     shatter: (p, a, f, t) => { if (t.hp <= 0 || (t.brk || 0) >= 3) return; t.brk = (t.brk || 0) + 1; t.a = { ...t.a, def: t.a.def * (1 - f.v), mdef: t.a.mdef * (1 - f.v) }; ev(p, { e: 'unst', d: t.u, id: 'weak', txt: 'броня треснула' }); },
@@ -440,7 +440,7 @@ const Game = (() => {
     bleedall: (p, a, f) => alive(p.foes).forEach(q => afflict(p, a, q, 'bleed', f.v)),
     glassback: (p, a, f, t, x) => { a.mirc = (a.mirc || 0) + 1; if (a.mirc % 3 === 0) { DO.thorns(p, a, f, t, x); ev(p, { e: 'item', d: a.u, id: f.id }); } },
     glint: (p, a, f, t) => { if (t && t.side && t.hp > 0) afflict(p, a, t, 'fog', f.v); },
-    share: (p, a, f, t, x) => { const w = alive(p.units).filter(q => q !== a && q.hp < q.hpm).sort((q, z) => q.hp / q.hpm - z.hp / z.hpm)[0]; if (w && x > 0) heal(p, a, w, x * f.v); },
+    share: (p, a, f, t, x) => { const w = alive(p.units).filter(q => q !== a && q.hp < q.hpm).sort((q, z) => q.hp / q.hpm - z.hp / z.hpm)[0]; if (w && x > 0) heal(p, a, w, x * f.v, 0, fromFx(f)); },
     aegis: (p, a, f) => { if (a.hp <= 0) return; a.ward = Math.max(a.ward || 0, Math.round(a.hpm * f.v)); ev(p, { e: 'ward', d: a.u, v: a.ward }); },
     keen: (p, a, f) => { a.sure = f.v; },
     siphon: (p, a, f, t) => { if (t.hp <= 0 || !(t.mp > 0)) return; const v = Math.min(t.mp, f.v); t.mp -= v; a.mp = Math.min(a.cost || 50, a.mp + v); ev(p, { e: 'mana', d: a.u, mp: a.mp }); },
@@ -458,7 +458,7 @@ const Game = (() => {
     quick: (p, a, f) => { if (a.xk || a.hp <= 0 || R() >= f.v || !alive(p.foes).length) return; a.xk = 1; p.q.unshift(a.u); ev(p, { e: 'item', d: a.u, id: f.id }); },
     spring: (p, a, f) => { if (a.hp <= 0) return; a.spr = (a.spr || 0) + 1; if (a.spr % 5) return; ev(p, { e: 'item', d: a.u, id: f.id }); alive(p.foes).forEach(q => hit(p, a, q, f.v, { w: 'splash', sure: 1, reach: 1 })); },
     trip: (p, a, f, t) => { if (t && t.side && t.hp > 0 && !t.boss && R() < f.v) afflict(p, a, t, 'stun', 1); },
-    rewind: (p, a, f) => { if (a.fl8 || a.hp <= 0) return; a.fl8 = 1; for (const k of Object.keys(a.st)) if (!D.status[k].good) cure(p, a, k, 'отмотано'); heal(p, a, a, a.hpm * f.v); ev(p, { e: 'item', d: a.u, id: f.id }); },
+    rewind: (p, a, f) => { if (a.fl8 || a.hp <= 0) return; a.fl8 = 1; for (const k of Object.keys(a.st)) if (!D.status[k].good) cure(p, a, k, 'отмотано'); heal(p, a, a, a.hpm * f.v, 0, fromFx(f)); ev(p, { e: 'item', d: a.u, id: f.id }); },
     alarm: (p, a, f, t) => { if (t === a) return; alive(p.units).forEach(x => { x.mp = Math.min(x.cost || 50, x.mp + f.v); ev(p, { e: 'mana', d: x.u, mp: x.mp }); }); },
     vanguard: p => { p.vg = 1; },
     zeal: (p, a, f) => { p.zn = (p.zn || 0) + 1; if (p.zn <= 5) p.zeal = (p.zeal || 0) + f.v; },
@@ -468,7 +468,7 @@ const Game = (() => {
     fade: (p, a, f) => { if (a.hp > 0 && R() < f.v) { afflict(p, a, a, 'veil', 1); if (a.st.veil) a.st.veil.v = 0; } },
     vigil: (p, a, f, t) => { if (t === a || a.hp <= 0) return; a.mp = a.cost || 50; a.ward = Math.max(a.ward || 0, Math.round(a.hpm * f.v)); ev(p, { e: 'mana', d: a.u, mp: a.mp }); ev(p, { e: 'ward', d: a.u, v: a.ward }); },
     lit: (p, a, f) => { p.lit = (p.lit || 0) + f.v; },
-    secondwind: (p, a, f) => { if (a.fl7 || a.hp <= 0) return; a.fl7 = 1; heal(p, a, a, a.hpm * f.v); a.mp = a.cost || 50; ev(p, { e: 'mana', d: a.u, mp: a.mp }); p.q.unshift(a.u); ev(p, { e: 'item', d: a.u, id: f.id }); },
+    secondwind: (p, a, f) => { if (a.fl7 || a.hp <= 0) return; a.fl7 = 1; heal(p, a, a, a.hpm * f.v, 0, fromFx(f)); a.mp = a.cost || 50; ev(p, { e: 'mana', d: a.u, mp: a.mp }); p.q.unshift(a.u); ev(p, { e: 'item', d: a.u, id: f.id }); },
     debt: (p, a) => { a.ward = Math.max(a.ward || 0, Math.round(a.hpm * .4)); ev(p, { e: 'ward', d: a.u, v: a.ward }); },
     vanish: (p, a) => { if (a.hp > 0) { afflict(p, a, a, 'veil', 2); if (a.st.veil) a.st.veil.v = 0; } },
     bonesup: (p, a, f, t) => { if (t === a || a.hp <= 0) return; mkPet(p, a, 'm_bones', { m: { v: .5 * (1 + (a.L.kin || 0)), big: 1 } }); log(p, 'skill', `${a.name}: ${t.name} встаёт скелетом.`); ev(p, { e: 'end', a: a.u, mp: a.mp, st: terms(a.st), mob: mobs(a), ward: a.ward }); },
@@ -543,11 +543,11 @@ const Game = (() => {
       log(p, 'skill', `${a.name} зовёт: ${D.helpers[c.helper]}`); ev(p, { e: 'trick', a: a.u, name: D.helpers[c.helper] + (n > 1 ? ' ×' + n : '') + '!', fx: 'pact' }); }
     a.mob = a.mob.slice(-10);
     if (c.linger) { p.fields = (p.fields || []).filter(f => f.by !== a.u); p.fields.push({ by: a.u, t: c.linger + 1, v: a.a.atk * .3 * c.help, c }); }
-    if (c.drain) heal(p, a, a, st.sum * c.drain, 0);
+    if (c.drain) heal(p, a, a, st.sum * c.drain, 0, `умение «${k.name}», часть нанесённого урона`);
     if (c.veil && !a.L.basilisk) { afflict(p, a, a, 'veil', 2 + (a.L.veildur || 0)); a.st.veil.v = 0; }
     if (c.fury && a.hp > 0) afflict(p, a, a, 'fury', 3 + (a.L.furydur || 0));
     if (c.cleanse) for (const x of alive(p.units)) for (const k in x.st) if (!D.status[k].good && k !== 'veil') cure(p, x, k, 'снято');
-    for (const x of alive(p.units)) { if (c.chill && x.st.sun) cure(p, x, 'sun', 'остыл'); if (c.mend) heal(p, a, x, a.a.atk * c.mend * c.help * a.a.heal); if (c.ward) { x.ward = Math.max(x.ward || 0, Math.round(a.hpm * .07 * c.ward * c.help * (1 + (a.L.wardup || 0)))); if (a.L.wallburst || a.L.voidarch) x.wall = [a.u, x.ward]; ev(p, { e: 'ward', d: x.u, v: x.ward }); } if (c.mana && x !== a) { x.mp = Math.min(50, x.mp + c.mana); ev(p, { e: 'mana', d: x.u, mp: x.mp }); } }
+    for (const x of alive(p.units)) { if (c.chill && x.st.sun) cure(p, x, 'sun', 'остыл'); if (c.mend) heal(p, a, x, a.a.atk * c.mend * c.help * a.a.heal, 0, `умение «${k.name}»`); if (c.ward) { x.ward = Math.max(x.ward || 0, Math.round(a.hpm * .07 * c.ward * c.help * (1 + (a.L.wardup || 0)))); if (a.L.wallburst || a.L.voidarch) x.wall = [a.u, x.ward]; ev(p, { e: 'ward', d: x.u, v: x.ward }); } if (c.mana && x !== a) { x.mp = Math.min(50, x.mp + c.mana); ev(p, { e: 'mana', d: x.u, mp: x.mp }); } }
     if (c.taunt && a.hp > 0) { for (const x of alive(p.foes)) afflict(p, a, x, 'taunt', 2 + (a.L.tauntdur || 0), 0); a.ward = Math.min(a.hpm, (a.ward || 0) + Math.round(a.hpm * .1 * c.taunt * c.help * (1 + (a.L.wardup || 0)))); ev(p, { e: 'ward', d: a.u, v: a.ward }); }
     if (a.hp > 0 && !a.side) { const W = a.L; for (let q = 0; q < (W.castclean || 0); q++) if (!cleanse1(p, a)) break; if (W.castcleanall) alive(p.units).forEach(x => cleanse1(p, x)); if (W.castsap) { const t = pick(alive(p.foes).filter(x => x.mp > 0)); if (t) sap(p, t, W.castsap); }
       if (W.brace) afflict(p, a, a, 'brace', 2); if (W.roar && c.taunt) alive(p.foes).forEach(x => afflict(p, a, x, 'weak', 2)); if (W.dispelall) alive(p.foes).forEach(x => strip(p, a, x));
@@ -595,20 +595,28 @@ const Game = (() => {
     ev(p, { e: 'st', d: d.u, id, t, i });
   }
   const terms = st => Object.fromEntries(Object.entries(st).map(([k, q]) => [k, { t: q.t, m: q.ever ? q.t : q.m || q.t, n: q.n }])); // сколько ходов осталось и сколько было
-  function heal(p, a, d, v, mute) {
+  // откуда лечение, словами для журнала: вещь или талант по эффекту f, либо по закону k
+  const fromFx = f => D.items[f.id] ? `вещь «${D.items[f.id].name}»` : D.nodes[f.id] ? `талант «${D.nodes[f.id].name}»` : '';
+  function fromLaw(u, k) {
+    const h = hero(u.id); if (!h) return ''; const it = Object.values(h.eq).map(i => D.items[i]).find(d => d && (d.law && d.law[k] || d.lawAll && d.lawAll[k])); if (it) return `вещь «${it.name}»`;
+    const n = (cls(h).nodes || []).find(q => q.L && q.L[k]); return n ? `талант «${n.name}»` : '';
+  }
+  const healLog = (p, a, d, v, why) => log(p, d.side ? 'foe' : 'heal', `${a === d ? `${d.name} лечит себя` : `${a.name} лечит: ${d.name}`}, +${v} здоровья${why ? ` (${why})` : ''}`);
+  // mute: без вспышки на поле. why: чем лечит, для журнала. Молчаливое лечение без why в журнал не попадает: оно идёт каждый ход
+  function heal(p, a, d, v, mute, why) {
     if (d.hp <= 0 || d.side && (d.st.mark && d.st.mark.ban || d.st.taunt && d.st.taunt.duel && a !== d)) return; let cut = 1; if (d.st.wither || d.side && Object.values(d.st).some(q => q.w)) cut *= .5; if (!d.side && p.foes.some(x => x.hp > 0 && x.key && (D.enemies[x.key].anti || '').includes('rot'))) cut *= .5; if (a.L.sureheal) cut = Math.max(.5, cut); v *= cut; const all = Math.round(v), L = d.L, ov = Math.max(L.over || 0, !d.side && (a.L.saint ? 1 : a.L.overall || 0)); v = Math.min(d.hpm - d.hp, all);
     if (!d.side && a !== d && all > 0 && d.mob && d.mob.length) { let ch = 0; for (const m of d.mob) if (petKind(m.k).life !== 'mech' && m.k !== 'm_twin' && m.hp < m.hpm) { m.hp = Math.min(m.hpm, m.hp + Math.max(1, Math.round(m.hpm * all / d.hpm * .5))); ch = 1; } if (ch) petSync(p, d); }
     if (!mute && !d.side && a !== d && a.L.healclean) cleanse1(p, d);
     if (ov && all > v) { const w = Math.min(Math.round(d.hpm * (a.L.saint && !d.side ? 1 : .6)), Math.round((d.ward || 0) + (all - Math.max(0, v)) * Math.min(1, ov))); if (w > (d.ward || 0)) { d.ward = w; ev(p, { e: 'ward', d: d.u, v: w }); } }
     if (!d.side && all > 0 && !loop) { loop = 1; try { // лечение запускает свои законы один раз, по кругу не ходит
       if (L.share) for (const x of alive(p.units)) if (x !== d) heal(p, d, x, all * L.share, 1);
-      const dn = fxv(d, 'donor'); if (dn) { const w = alive(p.units).filter(x => x !== d && x.hp < x.hpm).sort((x, y) => x.hp / x.hpm - y.hp / y.hpm)[0]; if (w) heal(p, d, w, all * dn.v, 1); }
+      const dn = fxv(d, 'donor'); if (dn) { const w = alive(p.units).filter(x => x !== d && x.hp < x.hpm).sort((x, y) => x.hp / x.hpm - y.hp / y.hpm)[0]; if (w) heal(p, d, w, all * dn.v, 1, fromFx(dn)); }
       const w = Math.max(L.healhit || 0, a.L.healhit || 0); if (w) { const t = pick(alive(p.foes)); if (t) raw(p, L.healhit >= w ? d : a, t, all * w, 'mirror'); }
     } finally { loop = 0; } }
     if (!mute && all > 0 && d.st.sun) cure(p, d, 'sun', 'остыл');
     if (v <= 0) return;
     d.hp += v; tally(p, a, 'h', v);
-    if (!mute) log(p, 'heal', `${a.name} лечит: ${d.name}, +${v}`);
+    if (!mute || why) healLog(p, a, d, v, why);
     ev(p, { e: 'heal', a: a.u, d: d.u, v, hp: d.hp, mute });
   }
   let loop = 0;
@@ -625,7 +633,7 @@ const Game = (() => {
     if (d.boss) for (const x of p.foes) if (x.inv && x.hp > 0) { x.hp = 0; x.gone = 1; ev(p, { e: 'die', d: x.u }); }
     if (by && !by.side && by.L.spread && Object.keys(d.st).length) { const sp = by.L.spread, l = alive(p.foes).sort(() => R() - .5).slice(0, sp >= 2 ? 9 : R() < sp ? 1 : 0); for (const x of l) for (const k in d.st) if (LONG.includes(k) && k !== 'late') { const q = d.st[k], w = x.st[k]; x.st[k] = { ...q, t: Math.max(q.t, 2), v: Math.max(q.v, w ? w.v : 0) }; ev(p, { e: 'st', d: x.u, id: k, t: x.st[k].t }); } }
     if (by && !by.side && by.hp > 0) { if (by.L.remark && d.st.mark) { const x = pick(alive(p.foes)); if (x) afflict(p, by, x, 'mark', 3); } if (by.L.ramp && !d.minion) by.ramp = (by.ramp || 0) + 1;
-      if (!d.minion) { if (by.L.bloodlord) heal(p, by, by, by.hpm, 1); if (by.L.direwolf) p.q.unshift(by.u); if (by.L.boneking && !d.boss && by.mob.length < 8) mkPet(p, by, 'ghost', { m: { v: .35 * (1 + (by.L.kin || 0)) } }); } }
+      if (!d.minion) { if (by.L.bloodlord) heal(p, by, by, by.hpm, 1, fromLaw(by, 'bloodlord')); if (by.L.direwolf) p.q.unshift(by.u); if (by.L.boneking && !d.boss && by.mob.length < 8) mkPet(p, by, 'ghost', { m: { v: .35 * (1 + (by.L.kin || 0)) } }); } }
     if (d.st.poison && d.st.poison.grow) { const x = pick(alive(p.foes)); if (x && !(x.st.poison && x.st.poison.grow)) { const q = d.st.poison; x.st.poison = { ...q, v: q.v0 || q.v, v0: q.v0 || q.v, t: 3 }; ev(p, { e: 'st', d: x.u, id: 'poison', t: 3 }); } } // призванные враги в счёт убийств не идут
     if (d.minion) return; const e = D.enemies[d.key]; s.kills[d.key] = (s.kills[d.key] || 0) + 1; if (e.boss && p.ids.length === 1) cnt('solo'); if (by && !by.side && by.hp > 0) trig(p, by, 'kill', d);
     const zb = e.place && D.enemies[D.zones[p.z].boss], deepx = D.zones[p.z].raid ? 1 : 1 + Math.max(0, p.wave - 40) * .02, ex = (zb ? zb.xp * 1.2 : e.xp) * deepx; // за сороковой волной враги крепнут, и опыта за них больше: глубокий поход не медленнее мелкого
@@ -692,11 +700,11 @@ const Game = (() => {
       if (W.joker && !a.flipped) { const us = alive(p.units), fs = alive(p.foes), av = l => l.reduce((q, x) => q + x.hp / x.hpm, 0) / (l.length || 1), fu = av(us), ff = av(fs); if (fu < .5 && ff > fu + .2) { a.flipped = 1; log(p, 'skill', `${a.name} переворачивает стол.`); for (const x of us) { const w = x.hp; x.hp = Math.max(1, Math.round(x.hpm * ff)); ev(p, { e: 'heal', a: a.u, d: x.u, v: x.hp - w, hp: x.hp }); } for (const x of fs) { const w = x.hp; x.hp = Math.max(1, Math.round(x.hpm * (x.boss ? Math.max(fu, w / x.hpm - .25) : Math.min(w / x.hpm, fu)))); ev(p, { e: 'dot', d: x.u, v: w - x.hp, hp: x.hp, id: 'late' }); } } }
       if (a.away && a.away.length) { for (const w of a.away) if (--w.n <= 0) a.mob.push({ ...w.m, hp: w.m.hp > 0 ? w.m.hp : w.m.hpm }); a.away = a.away.filter(w => w.n > 0); }
       if (W.selfclean && a.tc % W.selfclean === 0) cleanse1(p, a); if (W.furyregen && a.st.fury) heal(p, a, a, a.hpm * W.furyregen, 1);
-      if (W.tend) { const w = alive(p.units).filter(x => x.hp < x.hpm).sort((x, y) => x.hp / x.hpm - y.hp / y.hpm)[0]; if (w) heal(p, a, w, w.hpm * W.tend, 1); }
+      if (W.tend) { const w = alive(p.units).filter(x => x.hp < x.hpm).sort((x, y) => x.hp / x.hpm - y.hp / y.hpm)[0]; if (w) heal(p, a, w, w.hpm * W.tend, 1, fromLaw(a, 'tend')); }
       if (W.wardmana && a.ward > 0) for (const x of alive(p.units)) if (x !== a) { x.mp = Math.min(x.cost || 50, x.mp + W.wardmana); ev(p, { e: 'mana', d: x.u, mp: x.mp }); }
     }
     if (a.hp > 0) {
-      if (a.st.regen) heal(p, a, a, a.hpm * .06, 1); if (a.st.hot) heal(p, a, a, a.st.hot.pct ? a.hpm * a.st.hot.pct : a.st.hot.v, 1);
+      if (a.st.regen) heal(p, a, a, a.hpm * .06, 1, `состояние «${D.status.regen.name}»`); if (a.st.hot) heal(p, a, a, a.st.hot.pct ? a.hpm * a.st.hot.pct : a.st.hot.v, 1, 'действие зелья');
       if (a.a.regen && !(a.side && a.key && D.enemies[a.key].rule === 'thaw' && (a.st.burn || a.st.poison || a.st.bleed))) heal(p, a, a, a.hpm * a.a.regen * (a.side ? Math.max(0, 1 - (a.turns || 0) / 25) : 1), 1); // у врага раны затягиваются всё хуже: бой не может длиться вечно
       const stun = a.st.stun || a.st.root || a.st.chill && R() < .5 || a.st.link && R() < .3 || a.side && a.boss && a.tk % 3 === 0 && p.units.some(x => x.hp > 0 && x.L.dragon && x.lock === a.u), sil = a.st.silence || a.side && a.st.bleed && a.st.bleed.crip > 0 && a.st.bleed.crip--, charm = !stun && (a.st.charm || a.side && a.boss && a.poss && a.tk % 3 === 0) && alive(a.side ? p.foes : p.units).filter(x => x !== a);
       if (stun) { log(p, a.side ? 'us' : 'foe', `${a.name} не может двигаться.`); }
@@ -730,10 +738,10 @@ const Game = (() => {
     if (e.rule === 'clock' && a.turns % 5 === 0) { const n = a.turns / 5; if (n >= 12) { log(p, 'boss', `${a.name} бьёт двенадцать. Время вышло.`); for (const x of us) raw(p, a, x, x.hp, 'late'); } else log(p, 'boss', `Часы бьют: ${n} из 12.`); }
     if (an.includes('hunter')) { const h = us.find(x => x.mob && x.mob.length && !x.L.anchor); if (h) { const m = h.mob.pop(); lost(p, h, m, 1); log(p, 'foe', `${a.name} прогоняет призванного.`); ev(p, { e: 'end', a: h.u, mp: h.mp, st: terms(h.st), mob: mobs(h), ward: h.ward }); } }
     const fs = alive(p.foes);
-    if (an.includes('healer')) { const t = fs.filter(x => x.hp < x.hpm && !x.inv).sort((x, y) => x.hp / x.hpm - y.hp / y.hpm)[0]; if (t) heal(p, a, t, t.hpm * .12 * Math.max(0, 1 - (a.turns || 0) / 30), 1); } // лекарь выдыхается, как и тотем: бой не длится вечно
+    if (an.includes('healer')) { const t = fs.filter(x => x.hp < x.hpm && !x.inv).sort((x, y) => x.hp / x.hpm - y.hp / y.hpm)[0]; if (t) heal(p, a, t, t.hpm * .12 * Math.max(0, 1 - (a.turns || 0) / 30), 1, 'лекарь'); } // лекарь выдыхается, как и тотем: бой не длится вечно
     if (an.includes('cleanse')) for (const x of fs) for (const k of Object.keys(x.st)) if (!D.status[k].good) { const by = p.units.find(u => u.u === x.st[k].by); if (by && by.hp > 0 && (k === 'taunt' && by.L.tauntlock || k === 'poison' && by.L.deeppoison)) continue; cure(p, x, k, 'снято'); }
     if (an.includes('purify')) { for (const x of us) { if (x.ward && !wardlock(p)) { x.ward = 0; ev(p, { e: 'ward', d: x.u, v: 0 }); } for (const k of Object.keys(x.st)) if (D.status[k].good) cure(p, x, k, 'сорвано'); } }
-    if (an.includes('totem')) { const b = fs.find(x => x.boss); if (b) heal(p, a, b, b.hpm * .03 * Math.max(0, 1 - (a.turns || 0) / 30), 1); } // тотем выдыхается: бой не длится вечно
+    if (an.includes('totem')) { const b = fs.find(x => x.boss); if (b) heal(p, a, b, b.hpm * .03 * Math.max(0, 1 - (a.turns || 0) / 30), 1, 'тотем'); } // тотем выдыхается: бой не длится вечно
     if (e.rule === 'decree' && a.turns % 3 === 0 && us.length) { const t = us.reduce((q, x) => x.a.atk > q.a.atk ? x : q); put(p, t, 'stun', 1); log(p, 'boss', `${a.name} издаёт указ: ${t.name} пропускает ход.`); }
     if (e.rule === 'gale' && a.turns % 2 === 0) { for (const k of ['link', 'root', 'held']) if (a.st[k]) cure(p, a, k, 'сдуло'); for (const h of us) if (h.mob && h.mob.length && !h.L.anchor) { const l = h.mob; h.mob = []; l.forEach(m => lost(p, h, m, 1)); ev(p, { e: 'end', a: h.u, mp: h.mp, st: terms(h.st), mob: [], ward: h.ward }); } log(p, 'boss', `${a.name} бьёт крыльями: призванных сдуло.`); }
     if (e.rule === 'eclipse') { p.dkx = Math.min(100, (p.dkx || 0) + 12); if (a.turns === 1) log(p, 'boss', 'Свет меркнет с каждым его ходом.'); }
@@ -746,7 +754,7 @@ const Game = (() => {
   function basic(p, a) {
     if (a.p.mend) {
       const w = alive(p.units).reduce((q, x) => x.hp / x.hpm < q.hp / q.hpm ? x : q);
-      if (w.hp < w.hpm * .8 || w.st.sun) { ev(p, { e: 'cast', a: a.u, w: 'heal' }); heal(p, a, w, a.a.atk * a.p.mend * a.a.heal * (.9 + R() * .2)); return; }
+      if (w.hp < w.hpm * .8 || w.st.sun) { ev(p, { e: 'cast', a: a.u, w: 'heal' }); heal(p, a, w, a.a.atk * a.p.mend * a.a.heal * (.9 + R() * .2), 0, 'обычное лечение вместо удара'); return; }
     }
     if (a.p.nohit) { const w = alive(p.units).reduce((q, x) => x.hp / x.hpm < q.hp / q.hpm ? x : q); ev(p, { e: 'cast', a: a.u, w: 'heal' }); w.ward = Math.max(w.ward || 0, Math.round(w.hpm * .12 * (1 + (a.L.coverup || 0)))); ev(p, { e: 'ward', d: w.u, v: w.ward }); if (a.L.coverclean) cleanse1(p, w); return; }
     const t = target(p, a); if (!t) return;
@@ -771,7 +779,7 @@ const Game = (() => {
     const mine = a.side ? p.foes : p.units, own = (k.all ? alive(mine) : [a]).filter(x => !(x.side && (x.st.mark && x.st.mark.ban || x.st.taunt && x.st.taunt.duel && x !== a))); // под знаком инквизитора и на дуэли помощи нет
     if (k.buff) for (const x of own) afflict(p, a, x, k.buff[0], k.buff[1] + (x === a ? 1 : 0));
     if (k.ward) for (const x of own) { x.ward = Math.max(x.ward || 0, Math.round(x.hpm * k.ward)); ev(p, { e: 'ward', d: x.u, v: x.ward }); }
-    if (k.heal) for (const x of own) heal(p, a, x, x.hpm * k.heal);
+    if (k.heal) for (const x of own) heal(p, a, x, x.hpm * k.heal, 0, `умение «${k.name}»`);
     if (k.call && !a.side) { mkPet(p, a, 'wolf', { max: 9 }); mkPet(p, a, 'wolf', { max: 9 }); }
     else if (k.call && alive(p.foes).length < 4) { const u = foeUnit(k.call, p.m || 1, p.z); u.minion = 1; p.foes.push(u); ev(p, { e: 'call', unit: { ...u, st: {} } }); }
     if (!k.mul) return; const en = alive(a.side ? p.units : p.foes), ts = k.n >= en.length ? en : en.sort(() => R() - .5).slice(0, k.n);
@@ -985,7 +993,7 @@ const Game = (() => {
     let ts = U.on === 'hero' ? hs.filter(h => tg && h.id === tg.hero) : U.on === 'fallen' ? p.units.filter(h => h.hp <= 0) : U.on === 'foe' ? fs.filter(f => tg && f.u === tg.foe) : U.on === 'foes' ? fs : hs;
     if (U.on !== 'any' && !ts.length) return false;
     log(p, 'skill', `Мастер: ${d.name}`); if (fight && (ts[0] || hs[0])) ev(p, { e: 'trick', a: (ts[0] || hs[0]).u, name: d.name, fx: U.fx || 'light' });
-    const mend = (t, v) => { if (!t.side && t.a.sober) return; if (!t.side && t.a.herbal) v *= 1.5; if (t.st.wither) v *= .5; v = Math.min(t.hpm - t.hp, Math.round(v)); if (v > 0) { t.hp += v; ev(p, { e: 'heal', a: t.u, d: t.u, v, hp: t.hp }); } };
+    const mend = (t, v) => { if (!t.side && t.a.sober) return; if (!t.side && t.a.herbal) v *= 1.5; if (t.st.wither) v *= .5; v = Math.min(t.hpm - t.hp, Math.round(v)); if (v > 0) { t.hp += v; log(p, 'heal', `${t.name}: +${v} здоровья («${d.name}»)`); ev(p, { e: 'heal', a: t.u, d: t.u, v, hp: t.hp }); } };
     const hurt = (t, v) => { const e = D.enemies[t.key] || {}, an = e.anti || ''; if (e.rule === 'stone') v = Math.min(v, t.hpm * .08); if (an.includes('hard')) v = Math.min(v, t.hpm * .15); if (e.rule === 'arms' && alive(p.foes).some(q => q !== t && !q.boss)) v *= .2; raw(p, M, t, v, 'bomb'); if (t.hp <= 0) die(p, t, hs[0]); };
     const put = (t, id, n, o) => { if (!t.side && D.status[id].good) { if (t.a.sober) return; if (t.a.herbal) n = Math.round(n * 1.5); } if (o && o.focus) { afflict(p, M, t, id, n); if (t.st[id]) t.st[id].focus = 1; } else if (id === 'hot') { t.st.hot = { t: n, m: n, ...o }; ev(p, { e: 'st', d: t.u, id, t: n }); } else afflict(p, M, t, id, n, 0, o && o.own); };
     if (U.revive) for (const t of ts) { t.hp = Math.round(t.hpm * U.revive); t.st = {}; ev(p, { e: 'revive', d: t.u, hp: t.hp }); }
