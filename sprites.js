@@ -122,5 +122,5 @@ const Art = (() => {
   }, cls);
   // значок состояния для сцены: тот же рисунок, что и в окнах
   const signs = {}; const sign = k => signs[k] || (signs[k] = (() => { const c = mk(10, 10), g = c.getContext('2d'); I['s_' + k].forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') { g.fillStyle = ch === '1' ? D.status[k].col : '#fff'; g.fillRect(x, y, 1, 1); } })); return c; })());
-  return { ready, sign, hero, node, node8: k => sprite('n' + nk(k)), fxOf, ofFoe, flash, dye, item, icon, face, foe, bg: z => bgs[z], pic: sprite, tale: (k, cls) => show(k, cls), mk };
+  return { ready, sign, hero, node, node8: k => sprite('n' + nk(k)), fxOf, ofFoe, flash, dye, item, icon, face, foe, bg: z => bgs[z] || bgs[(D.zones[z] || {}).bg] || bgs.forest, pic: sprite, tale: (k, cls) => show(k, cls), mk };
 })();

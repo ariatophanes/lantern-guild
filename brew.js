@@ -88,7 +88,5 @@ for (const [k, c] of [['witch', .02], ['moth', .012], ['acol', .03], ['mourn', .
 const N = { beast: 2, stone: 2 };
 for (const q of D.quests) { if (q.give.ess) q.give.n = N[q.give.ess] || 1; q.give.dust = { forest: 20, salt: 60, crypt: 160, tower: 600 }[q.zone] || 25; }
 D.quests.find(q => q.id === 'crab').need = 20; D.quests.find(q => q.id === 'crab').text = 'Победи 20 соляных крабов';
-Object.assign(D.quests.find(q => q.id === 'book'), { need: 10, text: 'Открой 10 классов из двух элементов' });
-Object.assign(D.quests.find(q => q.id === 'triple'), { text: 'Научи героя первому закону' });
 Object.assign(D.up.lab, { text: 'Здесь смешивают элементы и классы.', eff: '+8% шанс не потратить элемент' });
 }

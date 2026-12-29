@@ -1,7 +1,7 @@
-// Задания: открывают элементы и дают особые материалы и вещи, которых нет больше нигде.
+// Задания: дают монеты, особые материалы и вещи, которых нет больше нигде.
 // val: сколько сделано, need: сколько нужно, run: считать с момента, когда задание появилось.
-// after: после каких заданий появится, zone: в какой земле, ess: какие элементы нужны, boss: задание на босса.
-// foe: письмо от врага. pay: особый заказ, просит материалы. give: ess элемент, item [вещь, штук], coin монеты.
+// after: после каких заданий появится, zone: в какой земле, boss: задание на босса.
+// foe: письмо от врага. pay: особый заказ, просит материалы. give: ess монеты (раньше был элемент), item [вещь, штук], coin монеты.
 {
 const k = id => s => s.kills[id] || 0, c = id => s => (s.cnt || {})[id] || 0;
 D.quests = [
@@ -38,7 +38,7 @@ D.quests = [
   { id: 'skel', name: 'Лежать!', text: 'Победи 15 утопленников', need: 15, run: 1, val: k('skel'), give: { item: ['skull', 1] }, zone: 'crypt' },
   { id: 'warden', name: 'Ключ от последней двери', text: 'Победи Смотрителя склепа, он ждёт на 10-й волне', need: 1, val: k('warden'), give: { ess: 'death' }, zone: 'crypt', boss: 1 },
   { id: 'grave', name: 'Имена на камне', text: 'Плакальщицы просят кость и серебро, чтобы вырезать имена заново', pay: { bone: 40, silver: 20 }, give: { item: ['star', 1] }, zone: 'crypt', after: ['skel'] },
-  { id: 'myth', name: 'Живая легенда', text: 'Открой тайный класс', need: 1, val: s => D.legends.filter(l => s.known[l.id]).length, give: { item: ['wick', 1] }, zone: 'crypt', after: ['triple'] },
+  { id: 'myth', name: 'Живая легенда', text: 'Доведи героя до вершины дерева: она открывается на 15 уровне', need: 1, val: s => s.heroes.filter(h => (h.laws || []).length >= 3).length, give: { item: ['wick', 1] }, zone: 'crypt', after: ['triple'] },
   { id: 'bell', name: 'Тишина закончилась', text: 'Победи Безголосого Звонаря', need: 1, val: k('bell'), give: { item: ['voice', 1] }, zone: 'tower', boss: 1 },
   // Письма от врагов и боссов. foe: кто пишет. Показываются в заказах
   { id: 'l_oak', foe: 'oak', name: 'До встречи, дровосеки', text: 'Старый Шепчун просит плед', pay: { pelt: 14, fiber: 14 }, give: { ess: 'shadow' }, zone: 'forest' },
@@ -63,7 +63,7 @@ mat('everice', 'Вечный лёд', ['#8fdcff', '#ffffff'], 'Не тает д�
 mat('bolt', 'Пойманная молния', ['#7fb8ff', '#ffffff'], 'Гудит и просится наружу.');
 mat('queen', 'Матка роя', ['#ffd23f', '#7a5a1f'], 'Жужжит во сне.');
 mat('star', 'Осколок звезды', ['#b48cff', '#ffffff'], 'Весит больше, чем должен.');
-// Особые вещи: mod добавляет элемент прямо в умение владельца
+// Особые вещи: mod добавляет свойство прямо в умение владельца
 const rare = (id, name, slot, need, tier, st, mod, rec, text) => D.items[id] = { id, name, slot, need, tier, st, mod, rec, price: 1500, icon: 'gem', col: ['#ffcf5c', '#fff'], text, kind: 'gear', time: 120, rare: 1 };
 rare('xhive', 'Осиное гнездо', 'w', 'bow', 3, { atk: 24, dex: 5 }, 'many', { queen: 1, wood: 30, feather: 10 }, 'Стрелы летят роем.');
 rare('xstar', 'Упавшая звезда', 'w', 'sword', 3, { atk: 28, con: 5 }, 'grav', { star: 1, iron: 24, silver: 6 }, 'Стягивает врагов и бьёт сверху.');
