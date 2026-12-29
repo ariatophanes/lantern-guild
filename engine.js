@@ -8,7 +8,7 @@ const Game = (() => {
   const bus = []; // сообщения для интерфейса: {k, ...}
   const say = (k, o) => { if (!quiet) bus.push({ k, ...o }); };
   // Что когда появляется. Новичок видит поход, героев, кузню, склад, таверну и заказы; остальное приходит, когда пригодится
-  const GATES = { mix: () => false, quests: s => s.tot.waves >= 6 || s.tot.time >= 120, map: s => s.tot.waves >= 9 || s.tot.time >= 180, shop: s => s.tot.time >= 900 || Object.keys(s.zones).length > 1, dreams: s => s.tot.time >= 1500 };
+  const GATES = { mix: () => false, quests: s => s.tot.waves >= 6 || s.tot.time >= 120, map: s => s.wel >= 1 || s.tot.waves >= 9 || s.tot.time >= 180, shop: s => s.tot.time >= 900 || Object.keys(s.zones).length > 1, dreams: s => s.tot.time >= 1500 };
   const gate = k => !!s.fl['g_' + k];
   // Лавка редкостей: шесть случайных товаров, меняются раз в пять минут игры
   function restock() {
