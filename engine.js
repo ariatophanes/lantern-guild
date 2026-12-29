@@ -8,7 +8,7 @@ const Game = (() => {
   const bus = []; // сообщения для интерфейса: {k, ...}
   const say = (k, o) => { if (!quiet) bus.push({ k, ...o }); };
   // Что когда появляется. Новичок видит поход, героев, кузню, склад, таверну и заказы; остальное приходит, когда пригодится
-  const GATES = { mix: () => false, quests: s => s.tot.waves >= 6 || s.tot.time >= 120, map: s => s.tot.waves >= 9 || s.tot.time >= 180 || s.tavern.length > 0 && s.heroes.length >= 1 + s.up.barracks, shop: s => s.tot.time >= 900 || Object.keys(s.zones).length > 1, dreams: s => s.tot.time >= 1500 };
+  const GATES = { mix: () => false, quests: s => s.tot.waves >= 6 || s.tot.time >= 120, map: s => s.tot.waves >= 9 || s.tot.time >= 180 || s.tavern.length > 0 && s.heroes.length >= 1 + s.up.barracks + (s.up.squad || 0), shop: s => s.tot.time >= 900 || Object.keys(s.zones).length > 1, dreams: s => s.tot.time >= 1500 };
   const gate = k => !!s.fl['g_' + k];
   // Чего не хватает для дела: улучшения надетых вещей и новые вещи, которые кому-то из героев подойдут и сделают его сильнее.
   // Только материалы открытых земель и только если хватит одной партии. Возвращает [материал, сколько не хватает]
@@ -938,7 +938,7 @@ const Game = (() => {
   // ---------- штаб ----------
   const upCost = k => D.up[k].costs ? D.up[k].costs[up(k)] || 1e12 : Math.round(D.up[k].base * Math.pow(D.up[k].k, up(k)));
   const psize = z => Math.min(8, 1 + (s.up.squad || 0) + (D.zones[z].raid ? 1 : 0)); // мест в составе: одно на старте, плац добавляет по одному, в рейд идёт на одного больше
-  const slots = () => 1 + s.up.barracks, tavCap = () => 2 + s.up.tavern, tavTime = () => 420 * Math.pow(.85, s.up.tavern);
+  const slots = () => 1 + s.up.barracks + (s.up.squad || 0), /* место в отряде всегда даёт и место в гильдии: иначе ставить туда некого */ tavCap = () => 2 + s.up.tavern, tavTime = () => 420 * Math.pow(.85, s.up.tavern);
   const invCap = () => 25 + s.up.storage * 5, benches = () => 2 + s.up.bench + Math.min(up('apprentice'), s.jobs.filter(j => j.up).length), craftSpeed = () => 1 + s.up.forge * .15;
   const upOpen = k => { const f = D.up[k].from; return !f || up(f[0]) >= f[1] && upOpen(f[0]) || up(k) > 0; };
   // постройка идёт по таймеру: чем дороже уровень, тем дольше. Разные постройки строятся одновременно
