@@ -98,6 +98,8 @@ const Game = (() => {
     for (const e of D.full(h.laws || [])) eat(D.laws[e].law); for (const k in h.eq) { const d = D.items[h.eq[k]]; if (d) { eat(d.law); eat(d.lawAll); } }
     for (const m of mates || []) for (const k in m.eq) { const d = D.items[m.eq[k]]; if (d) eat(d.lawAll); } return o;
   }
+  // место в строю: впереди бьют чаще, сзади реже. Пока игрок не выбрал сам, ближний бой идёт вперёд, стрелки в середину, маги назад
+  const POSW = { front: 1.25, mid: 1, back: .8 }, posOf = h => POSW[h.pos] ? h.pos : !line(h).ranged ? 'front' : line(h).magic ? 'back' : 'mid';
   function stats(h, mates, buf) {
     const c = cls(h), L = line(h), W = laws(h, mates), T = TIER[rank(h) - 1] || 1.6, mul = {}, plus = {}, sp = 1 + spark(h);
     const eat = m => { if (!m) return; for (const k in m.mul) mul[k] = (mul[k] || 1) * m.mul[k]; for (const k in m.add) plus[k] = (plus[k] || 0) + m.add[k]; };
@@ -114,7 +116,7 @@ const Game = (() => {
       con, dex: neg.dex ? -1 : dex, int, hp, neg, dr: neg.dex ? .25 : 0, atk: brute * ((mainV * .85 + g.atk) * (1 + up('arms') * .04) + (def + mdef) * (W.defatk || 0) + hp * (W.hpatk || 0)) * X('atk') * sp * (1 + (W.golden || 0) * String(Math.floor(s.coin)).length),
       def, mdef, crit: Math.max(0, crit + (buf ? (buf.keen ? .1 : 0) - (buf.jinx ? .1 : 0) : 0)), critMul: 1.6 + A('critMul') + Math.max(0, crit - .4) * (W.critover || 0), L: W,
       acc: A('acc'), dodge: neg.dex ? 0 : g.dodge + A('dodge') + (W.dodge || 0), mana: neg.int ? 0 : (10 + g.mana + (p.mana || 0) + A('mana') + (neg.con ? 5 : 0)) * (buf && buf.dull ? .5 : 1),
-      threat: (p.threat || 1) * X('threat') * (neg.luck ? .5 : 1), light: g.light + (p.light || 0), heal: 1 + g.heal + A('heal'),
+      threat: (p.threat || 1) * X('threat') * (neg.luck ? .5 : 1) * POSW[posOf(h)], light: g.light + (p.light || 0), heal: 1 + g.heal + A('heal'),
       regen: g.regen + A('regen'), leech: g.leech + (p.leech || 0), first: g.first || A('first') ? 1 : 0, flat: A('flat') * rank(h),
       ranged: L.ranged ? 1 : 0, magic: L.magic ? 1 : 0, owl: A('owl') ? 1 : 0, xp: X('xp'), coin: X('coin'), tough: A('tough'), sober: A('sober'), herbal: A('herbal'), thin: A('thin'), moon: A('moon'), petm: A('petm'), finder: A('finder'), rod: A('rod'),
     };
@@ -162,6 +164,7 @@ const Game = (() => {
   const log = (p, c, t) => { if (quiet) return; p.log.unshift([c, t]); if (p.log.length > 60) p.log.pop(); p.logN = (p.logN || 0) + 1; };
 
   function send(z, ids) {
+    if (D.zones[z].raid && (s.rt || {})[z] > 0) return false; // пройденный рейд закрыт, пока не выйдет срок
     ids.forEach(id => { const o = where(id); if (o) recall(o, id); });
     const old = P(z);
     s.parties[z] = { z, ids: ids.slice(0, psize(z)), wave: old ? done(old) : 0, chest: old ? old.chest : {}, coin: old ? old.coin : 0, buf: old && old.buf, next: old && old.next, rep: {}, repT: 0, log: [], units: [], foes: [], q: [], phase: 'walk', t: 0, dl: WALK }; if (up('kitchen')) { const b = s.parties[z].buf = s.parties[z].buf || {}; b.swift = Math.max(b.swift || 0, up('kitchen') * 2); }
@@ -1153,7 +1156,7 @@ const Game = (() => {
   function claim(id) { const q = D.quests.find(x => x.id === id); if (!q || s.qd[id] || !questOpen(q) || !questDone(q)) return false; for (const m in q.pay) take(m, q.pay[m]); s.qd[id] = 1; s.coin += q.give.coin || 0; if (q.give.item) add(q.give.item[0], q.give.item[1], 1); if (q.rep && s.rq) { s.rq.done = 1; s.rqT = s.tot.time + 7200 + 1800 * D.zoneOrder.filter(k => !D.zones[k].raid).indexOf(q.zone); } openQuests(); return q; }
   // лучший состав: перебирает сочетания и учитывает, кто с кем ладит
   function bestTeam(z) {
-    const n = psize(z), l = s.heroes.filter(h => { const w = where(h.id); return !w || w === z; }).map(h => [h, power(h)]).sort((a, b) => b[1] - a[1]).slice(0, 10); let best = [], bv = -1;
+    const n = psize(z), rank = l => l.map(h => [h, power(h)]).sort((a, b) => b[1] - a[1]), free = rank(s.heroes.filter(h => { const w = where(h.id); return !w || w === z; })), l = [...free, ...(free.length < n ? rank(s.heroes.filter(h => { const w = where(h.id); return w && w !== z; })).slice(0, n - free.length) : [])].slice(0, 10); let best = [], bv = -1; // свободных не хватает на все места: добираем сильнейших из других земель
     const go = (i, t) => { if (t.length === n || i === l.length) { const hs = t.map(x => x[0]), v = t.reduce((a, [h, pw]) => a + pw * (1 + mood(h, hs.filter(q => q !== h)).v * .04), 0) * (hs.some(h => cls(h).pas.mend) ? 1.15 : 1); if (v > bv) { bv = v; best = hs; } return; } go(i + 1, [...t, l[i]]); if (l.length - i - 1 + t.length >= n) go(i + 1, t); };
     go(0, []); return best.map(h => h.id);
   }
@@ -1214,6 +1217,6 @@ const Game = (() => {
     return s;
   }
   const unit = u => { for (const z in s.parties) { const p = s.parties[z], x = p && [...(p.units || []), ...(p.foes || [])].find(q => q.u === u); if (x) return x; } return null; };
-  return { queues, leaveCost, upgTime, buildTime, building, setSworn, petKind, bond, hsize, resize, jobTime, stackN, bagCap, bagOf, bagPut, bagTake, bagTargets, useBag, unsell, mktCap, mktTime, mktFree, nodeCost, canNode, nodeReady, learnNode, pickClass, surrender, gate, title, hireCost, cursed, stuck, scrapOf, scrap, aucWait, auction, swapSet, forecast, mute, uncurse, shopBuy, lackMat, buyMats, charge, story, choices, choose, go, tell, owner, get s() { return s; }, bus, unit, fresh, load, save, tick, offline, stats, power, cls, line, cap, need, promoCost, send, recall, where, canUpg, improve, mood, spark, mates, bestTeam, skillOf, claim, claimable, questOpen, questVal, openQuests, trickOf, trickNeed, trickCost, canTrick, learnTrick, rank, laws, links, traitsOf, cap4: CAPS, soft, SLOTS, gain, suits, whim, loves, persuade, bribe, temper, hero, party, dark, alive, refresh, upCost, upgrade, upOpen, worth, awayCap, slots, tavCap, tavTime, invCap, benches, craftSpeed, recruit, join, friends, dismiss, has, used, take, add, psize, kitDiff, kitLoad, resetCost, buyReset, useReset, fits, kind, at, spot, equip, unequip, equipBest, saveSet, loadSet, sell, autosell, collect, canCraft, craft, cancel, orderPay, deliver, swapOrder, chestCap: () => CHEST + up('carts') * 200, setWatch: z => watch = z, setQuiet: q => quiet = q };
+  return { posOf, queues, leaveCost, upgTime, buildTime, building, setSworn, petKind, bond, hsize, resize, jobTime, stackN, bagCap, bagOf, bagPut, bagTake, bagTargets, useBag, unsell, mktCap, mktTime, mktFree, nodeCost, canNode, nodeReady, learnNode, pickClass, surrender, gate, title, hireCost, cursed, stuck, scrapOf, scrap, aucWait, auction, swapSet, forecast, mute, uncurse, shopBuy, lackMat, buyMats, charge, story, choices, choose, go, tell, owner, get s() { return s; }, bus, unit, fresh, load, save, tick, offline, stats, power, cls, line, cap, need, promoCost, send, recall, where, canUpg, improve, mood, spark, mates, bestTeam, skillOf, claim, claimable, questOpen, questVal, openQuests, trickOf, trickNeed, trickCost, canTrick, learnTrick, rank, laws, links, traitsOf, cap4: CAPS, soft, SLOTS, gain, suits, whim, loves, persuade, bribe, temper, hero, party, dark, alive, refresh, upCost, upgrade, upOpen, worth, awayCap, slots, tavCap, tavTime, invCap, benches, craftSpeed, recruit, join, friends, dismiss, has, used, take, add, psize, kitDiff, kitLoad, resetCost, buyReset, useReset, fits, kind, at, spot, equip, unequip, equipBest, saveSet, loadSet, sell, autosell, collect, canCraft, craft, cancel, orderPay, deliver, swapOrder, chestCap: () => CHEST + up('carts') * 200, setWatch: z => watch = z, setQuiet: q => quiet = q };
 })();
 if (typeof module !== 'undefined') module.exports = Game;

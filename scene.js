@@ -25,17 +25,18 @@ const Scene = (() => {
   let petSig = '', petAt = {};
   let formN = 0, formS = 1;
   function petSpots(dt) { // общий строй: герои и их существа занимают одинаковые места, существо встаёт сразу за хозяином
-    const hs = [...V.values()].filter(v => !v.side), c = W / 2, seen = new Set(), e = calm.matches ? 1 : Math.min(1, dt * 8); petN = hs.reduce((n, v) => n + (v.down || !v.mob ? 0 : v.mob.length), 0);
-    const sig = Math.round(W) + ';' + hs.map(v => v.u + (v.down ? 'x' : '') + ':' + (v.mob || []).map(m => m.split('|')[0]).join(',')).join(';');
+    const RK = { front: 0, mid: 1, back: 2 }, rk = v => { const h = Game.hero(v.id); return h ? RK[Game.posOf(h)] : 1; }, hs = [...V.values()].filter(v => !v.side).map((v, i) => [v, rk(v), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]), c = W / 2, seen = new Set(), // герои встают по выбранным местам: передние ближе к врагу
+      e = calm.matches ? 1 : Math.min(1, dt * 8); petN = hs.reduce((n, v) => n + (v.down || !v.mob ? 0 : v.mob.length), 0);
+    const sig = Math.round(W) + ';' + hs.map(v => v.u + (v.down ? 'x' : '') + rk(v) + ':' + (v.mob || []).map(m => m.split('|')[0]).join(',')).join(';');
     if (sig !== petSig) { petSig = sig; petAt = {}; // места пересчитываются, только когда кто-то пришёл или ушёл
       const L = []; for (const v of hs) { L.push(v); if (!v.down && v.mob) v.mob.forEach((mm, i) => L.push(v.u + ':' + i + ':' + mm.split('|')[0])); }
       const n = formN = L.length; let cells = [];
-      if (n <= 5) cells = spots(L, 0);
+      if (n <= 5) cells = spots(L, 0).map((q, i) => [q, i]).sort((a, b) => b[0][0] - a[0][0] || a[1] - b[1]).map(x => x[0]);
       else { // колонна на героя: он стоит во главе, его существа выстраиваются под ним, лишние уходят в соседние колонны
         const H = hs.length, cols = Math.min(5, Math.max(H, Math.ceil(n / 3))), r = Math.max(2, Math.ceil(n / cols)), dx = Math.min(32, (c - 42) / Math.max(1, cols - 1)), y0 = r === 2 ? 134 : r === 3 ? 128 : 124, dy = (184 - y0) / (r - 1);
-        const at = (k, j) => [c - 26 - k * dx, Math.round(y0 + j * dy - (k % 2 ? 14 : 0))], free = []; for (let j = 0; j < r; j++) for (let k = 0; k < cols; k++) if (j * cols + k >= H) free.push([k, j]); // герои занимают первые места по рядам, остальное достаётся существам
-        let hi = -1; L.forEach((u, i) => { if (typeof u !== 'string') { hi++; cells[i] = at(hi % cols, Math.floor(hi / cols)); return; }
-          let b = 0, bc = 1e9; free.forEach(([k, j], q) => { const cost = Math.abs(k - hi % cols) * 3 + j; if (cost < bc) { bc = cost; b = q; } }); const [k, j] = free.splice(b, 1)[0] || [cols - 1, r - 1]; cells[i] = at(k, j); }); }
+        const at = (k, j) => [c - 26 - k * dx, Math.round(y0 + j * dy - (k % 2 ? 14 : 0))], free = [], used = new Set(), colN = {}, hc = []; for (let q = 0; q < H; q++) { const k = H <= cols ? q : Math.floor(q * cols / H), j = colN[k] = (colN[k] || 0) + 1; hc.push([k, j - 1]); used.add(k + ',' + (j - 1)); } for (let j = 0; j < r; j++) for (let k = 0; k < cols; k++) if (!used.has(k + ',' + j)) free.push([k, j]); // герои занимают первые места по рядам, остальное достаётся существам
+        let hi = -1; L.forEach((u, i) => { if (typeof u !== 'string') { hi++; cells[i] = at(hc[hi][0], hc[hi][1]); return; }
+          let b = 0, bc = 1e9; free.forEach(([k, j], q) => { const cost = Math.abs(k - hc[hi][0]) * 3 + j; if (cost < bc) { bc = cost; b = q; } }); const [k, j] = free.splice(b, 1)[0] || [cols - 1, r - 1]; cells[i] = at(k, j); }); }
       formS = n <= 6 ? 1 : n <= 9 ? .9 : .8;
       L.forEach((u, i) => { if (typeof u === 'string') petAt[u] = cells[i]; else { u.x0 = cells[i][0]; u.y0 = cells[i][1]; u.s = (u.s0 = u.s0 || u.s) * formS; if (u.nw) { u.x = u.x0; u.y = u.y0; u.nw = 0; } } }); }
     for (const v of hs) { v.x += (v.x0 - v.x) * e; v.y += (v.y0 - v.y) * e; v.pets = []; v.pl = Math.max(0, (v.pl || 0) - dt * 4); if (v.down || !v.mob) continue;
