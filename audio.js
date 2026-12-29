@@ -71,5 +71,5 @@ const Sound = (() => {
       next += dur; step++;
     }
   }
-  return { start, fx, levels, setMood: m => { m = M[m] ? m : { pond: 'forest', temple: 'salt', peaks: 'salt', nest: 'salt', mines: 'crypt', heart: 'crypt', city: 'tower', port: 'crypt', kraken: 'crypt', waste: 'tower', eclipse: 'tower' }[m]; if (M[m]) mood = m; }, get state() { return on ? ac.state : 'off'; } };
+  return { start, fx, levels, setMood: m => { m = M[m] ? m : { pond: 'forest', temple: 'salt', peaks: 'salt', nest: 'salt', mines: 'crypt', heart: 'crypt', city: 'tower', port: 'crypt', kraken: 'crypt', waste: 'tower', eclipse: 'tower', grove: 'forest', vault: 'crypt', sands: 'salt', edge: 'tower' }[m]; if (M[m]) mood = m; }, get state() { return on ? ac.state : 'off'; } };
 })();

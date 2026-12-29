@@ -34,7 +34,7 @@ Object.assign(D.passives, {
   twinhit: v => `${P(v)} любого урона героя получает ещё один враг`,
   bounce: () => 'Состояние, которое враг наложил на героя, получает и сам враг',
   kin: v => `Помощники и звери бьют на ${P(v)} сильнее`,
-  stay: v => `Помощники остаются на ${Math.round(v)} хода дольше`,
+  stay: v => `Существа живучее на ${Math.round(v * 15)}%`,
 });
 // Свойства узлов дерева классов: их добавляет jobs.js
 D.laws = {};
@@ -64,7 +64,7 @@ odd('metro', 'Метроном шёпота', 'n', 4, { int: 11, mana: 1 }, { ma
 // Те же свойства у обычных вещей: странность растёт с землёй
 for (const [i, law] of Object.entries({ bo4: { split: 1 }, da3: { critbleed: .15 }, gsh4: { defatk: .2 }, dead: { each: .05 }, moon: { dodgecrit: 1 } })) if (D.items[i] && !D.items[i].fx) D.items[i].law = law;
 D.lawAt = (law, l) => { const o = {}; for (const k in law) o[k] = ['forever', 'split', 'dodgecrit', 'spread', 'dur', 'stack'].includes(k) ? law[k] + (['dur', 'stack'].includes(k) ? Math.floor((l - 1) / 2) : 0) : +(law[k] * (1 + .2 * (l - 1))).toFixed(3); return o; };
-D.lawText = law => Object.keys(law || {}).map(k => k === 'crit' ? `+${P(law[k])} к шансу крита` : k === 'pet' ? `Зверь добавляет удар на ${P(law[k])} урона` : D.passives[k](law[k]));
+D.lawText = law => Object.keys(law || {}).map(k => k === 'crit' ? `+${P(law[k])} к шансу крита` : k === 'pet' ? `Зверь добавляет удар на ${P(law[k])} урона` : D.passives[k] ? D.passives[k](law[k]) : '').filter(Boolean);
 
 // Что с чем складывается. a и b: свойства бойца (законы, вещи) или умения. Экран героя показывает готовые пары и подсказывает недостающую половину
 D.links = [

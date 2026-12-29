@@ -9,7 +9,7 @@ const Scene = (() => {
   const spd = () => Game.s.speed;
   function init(c) { cv = c; g = c.getContext('2d'); new ResizeObserver(fit).observe(c); fit(); requestAnimationFrame(loop); }
   function fit() {
-    const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(w * d); cv.height = Math.round(h * d); k = cv.height / H;
+    const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const d = Math.min(2, devicePixelRatio || 1, Math.max(1, 1400 / w)); cv.width = Math.round(w * d); cv.height = Math.round(h * d); k = cv.height / H;
     const nw = Math.min(620, cv.width / k); if (Math.abs(nw - W) > 1) { W = nw; shadeKey = ''; if (z) flush(); }
   }
   function spots(list, side) { // бойцы стоят змейкой, чтобы подписи не слипались
@@ -18,11 +18,37 @@ const Scene = (() => {
     const P = [[[46, 148]], [[42, 128], [76, 170]], [[38, 118], [80, 146], [38, 176]], [[34, 122], [78, 112], [34, 178], [78, 166]], [[30, 122], [70, 112], [30, 180], [70, 168], [107, 144]]][Math.min(5, list.length) - 1];
     return list.map((_, i) => P[i] ? [c + dir * P[i][0], P[i][1]] : [c + dir * 107, 186]);
   }
+  // Существа стоят в строю как бойцы: у каждого своё место рядом с хозяином, имя и полоса здоровья
+  const PS = new Map(), AIR = ['m_pact', 'm_storm', 'm_light', 'm_aim', 'm_arcane', 'm_grav', 'm_many', 'm_song', 'm_time'], PETN = {};
+  let petN = 0; // когда существ много, они мельче и подписаны короче: иначе строй не читается
+  const petName = k => { const K = Game.petKind(k), h = D.helpers && D.helpers[k.replace(/^m_/, '')]; return PETN[k] || (K.name !== 'Помощник' ? K.name : typeof h === 'string' ? h : K.name); };
+  let petSig = '', petAt = {};
+  let formN = 0, formS = 1;
+  function petSpots(dt) { // общий строй: герои и их существа занимают одинаковые места, существо встаёт сразу за хозяином
+    const hs = [...V.values()].filter(v => !v.side), c = W / 2, seen = new Set(), e = calm.matches ? 1 : Math.min(1, dt * 8); petN = hs.reduce((n, v) => n + (v.down || !v.mob ? 0 : v.mob.length), 0);
+    const sig = Math.round(W) + ';' + hs.map(v => v.u + (v.down ? 'x' : '') + ':' + (v.mob || []).map(m => m.split('|')[0]).join(',')).join(';');
+    if (sig !== petSig) { petSig = sig; petAt = {}; // места пересчитываются, только когда кто-то пришёл или ушёл
+      const L = []; for (const v of hs) { L.push(v); if (!v.down && v.mob) v.mob.forEach((mm, i) => L.push(v.u + ':' + i + ':' + mm.split('|')[0])); }
+      const n = formN = L.length; let cells = [];
+      if (n <= 5) cells = spots(L, 0);
+      else { // колонна на героя: он стоит во главе, его существа выстраиваются под ним, лишние уходят в соседние колонны
+        const H = hs.length, cols = Math.min(5, Math.max(H, Math.ceil(n / 3))), r = Math.max(2, Math.ceil(n / cols)), dx = Math.min(32, (c - 42) / Math.max(1, cols - 1)), y0 = r === 2 ? 134 : r === 3 ? 128 : 124, dy = (184 - y0) / (r - 1);
+        const at = (k, j) => [c - 26 - k * dx, Math.round(y0 + j * dy - (k % 2 ? 14 : 0))], free = []; for (let j = 0; j < r; j++) for (let k = 0; k < cols; k++) if (j || k >= H) free.push([k, j]);
+        let hi = -1; L.forEach((u, i) => { if (typeof u !== 'string') { hi++; cells[i] = at(Math.min(hi, cols - 1), 0); return; }
+          let b = 0, bc = 1e9; free.forEach(([k, j], q) => { const cost = Math.abs(k - hi) * 3 + j; if (cost < bc) { bc = cost; b = q; } }); const [k, j] = free.splice(b, 1)[0] || [cols - 1, r - 1]; cells[i] = at(k, j); }); }
+      formS = n <= 6 ? 1 : n <= 9 ? .9 : .8;
+      L.forEach((u, i) => { if (typeof u === 'string') petAt[u] = cells[i]; else { u.x0 = cells[i][0]; u.y0 = cells[i][1]; u.s = (u.s0 = u.s0 || u.s) * formS; if (u.nw) { u.x = u.x0; u.y = u.y0; u.nw = 0; } } }); }
+    for (const v of hs) { v.x += (v.x0 - v.x) * e; v.y += (v.y0 - v.y) * e; v.pets = []; v.pl = Math.max(0, (v.pl || 0) - dt * 4); if (v.down || !v.mob) continue;
+      v.mob.forEach((mm, i) => { const [k, pc, hp, hpm] = mm.split('|'), key = v.u + ':' + i + ':' + k, best = petAt[key] || [v.x0, v.y0]; seen.add(key); let q = PS.get(key); if (!q) PS.set(key, q = { x: best[0], y: best[1], a: 0, fl: 0, pl: 0 });
+        q.x += (best[0] - q.x) * e; q.y += (best[1] - q.y) * e; q.a = Math.min(1, q.a + dt * 4); q.fl = Math.max(0, q.fl - dt * 6); q.pl = Math.max(0, (q.pl || 0) - dt * 4);
+        v.pets.push({ k, pc: +pc, hp: hp === undefined ? null : +hp, hpm: +hpm || 1, q }); }); }
+    for (const key of [...PS.keys()]) if (!seen.has(key)) PS.delete(key);
+  }
   const heroPic = u => { const h = Game.hero(u.id); return Art.hero(u.cls, u.ln, u.f, h && h.laws); }, heroRank = u => { const h = Game.hero(u.id); return h ? Game.rank(h) + (D.cls(h.cls).legend ? .5 : 0) : 1; };
   function addSide(list, side, pop) {
     if (!list.length) return; const sp = spots(list, side);
     list.forEach((u, i) => { const spr = side ? Art.ofFoe(u.key) : heroPic(u);
-      V.set(u.u, { u: u.u, id: u.id, key: u.key, side, spr, x: sp[i][0], y: sp[i][1], x0: sp[i][0], y0: sp[i][1], vis: 1, lift: 1, hp: u.hp, sh: u.hp, hpm: u.hpm, mp: u.mp, cost: u.cost || 50, mana: u.a && u.a.mana, st: Object.keys(u.st), sd: { ...u.st }, ward: u.ward || 0, wm: u.ward || 0, fly: u.fly, boss: u.boss, s: spr.k * (u.boss ? 1.9 : 1.1) * (u.size || 1), ox: 0, oy: 0, fl: 0, a: pop ? 0 : 1, ph: Math.random() * 6, el: side ? '' : u.cls, name: u.name, rank: side ? 1 : heroRank(u), down: u.hp <= 0 }); });
+      if (!side) petSig = ''; V.set(u.u, { u: u.u, id: u.id, key: u.key, side, nw: 1, spr, x: sp[i][0], y: sp[i][1], x0: sp[i][0], y0: sp[i][1], vis: 1, lift: 1, hp: u.hp, sh: u.hp, hpm: u.hpm, mp: u.mp, cost: u.cost || 50, mana: u.a && u.a.mana, st: Object.keys(u.st), sd: { ...u.st }, mob: (u.mob || []).filter(m => m.hpm).map(m => m.k + '|' + Math.max(1, Math.round(m.hp / m.hpm * 100)) + '|' + Math.max(0, Math.round(m.hp)) + '|' + m.hpm), ward: u.ward || 0, wm: u.ward || 0, fly: u.fly, boss: u.boss, s: spr.k * (u.boss ? 1.9 : 1.1) * (u.size || 1), ox: 0, oy: 0, fl: 0, a: pop ? 0 : 1, ph: Math.random() * 6, el: side ? '' : u.cls, name: u.name, rank: side ? 1 : heroRank(u), down: u.hp <= 0 }); });
   }
   function rebuild(pop) { V.clear(); const p = Game.party(z); if (!p) return; addSide(p.units, 0, false); addSide(p.foes, 1, pop); }
   let sky = '', drip = 0;
@@ -30,7 +56,7 @@ const Scene = (() => {
   const unitsNow = () => { const p = Game.party(z); return p ? p.units : []; };
 
   function feed(e) {
-    if (e.e === 'turn') { act = { a: e.a, ev: [] }; return; }
+    if (e.e === 'turn') { act = { a: e.a, pet: e.pet, ev: [] }; return; }
     if (e.e === 'end') { if (act) { act.end = e; acts.push(act); act = null; } return; }
     if (act) act.ev.push(e); else {
       if (e.e === 'spawn') { const p = Game.party(z); e.foes = p ? p.foes.map(x => ({ ...x, st: {} })) : []; e.units = p ? p.units.map(x => ({ ...x })) : []; e.sky = p ? p.sky : ''; }
@@ -84,6 +110,7 @@ const Scene = (() => {
     cur = { ...a, t: 0, d: 0, done: false };
     if (a.sys) { sys(a.sys); cur = null; return; }
     const v = V.get(a.a); if (!v) { cur = null; return; }
+    const pq = a.pet !== undefined && v.mob && v.mob[a.pet] && PS.get(v.u + ':' + a.pet + ':' + v.mob[a.pet].split('|')[0]); if (pq) pq.pl = 1; // ходит существо: выпад делает оно, а не хозяин
     const sk = a.ev.find(e => e.e === 'skill'), sw = a.ev.find(e => e.e === 'swing'), cs = a.ev.find(e => e.e === 'cast'), c = sk && sk.c;
     cur.v = v; cur.sk = sk; cur.els = sk ? [...new Set(sk.els || (sk.fx ? [sk.fx] : []))] : []; cur.w = sk ? sk.w : sw ? sw.w : cs ? 'cast' : 'none';
     cur.tg = [...new Set(a.ev.filter(e => e.e === 'hit' || e.e === 'miss').filter(e => !e.o || e.o === 'skill').map(e => e.d))].map(u => V.get(u)).filter(Boolean);
@@ -99,6 +126,7 @@ const Scene = (() => {
     if (sk && sk.fx && !cur.tg.length) impact(v, [sk.fx], null);
     const r = Math.random; cur.arc = calm.matches ? 8 : 5 + r() * 8; cur.reach = .9 + r() * .15; cur.wind = .34 + r() * .1; cur.rot = (r() - .5) * .6; cur.big = .8 + r() * .6; cur.pit = v.boss ? .7 : v.s > 1.2 ? .85 : 1; if (!calm.matches && cur.w !== 'none') cur.d *= .82 + r() * .4;
     cur.hitAt = cur.w === 'none' ? .1 : cur.w === 'melee' ? cur.wind + .02 : .5;
+    if (pq) { cur.d *= .5; cur.hitAt = .3; }
   }
   function launch(e) { // вид снаряда складывается из элементов умения
     const t = V.get(e.d); if (!t) return; const [b, c] = mid(t), [x, y] = mid(cur.v), sky = cur.sk.c.sky, mass = cur.sk.c.mass || 0, body = BODY.find(q => cur.els.includes(q)) || 'arcane';
@@ -107,8 +135,8 @@ const Scene = (() => {
   }
   function sys(e) {
     if (e.e === 'fields') { ground = e.l; return; }
-    if (e.e === 'dot' || e.e === 'die' || e.e === 'st') return apply(e);
-    if (e.e === 'spawn' || e.e === 'reset' || e.e === 'win') { ground = []; for (const v of V.values()) { v.mob = []; v.ward = 0; } }
+    if (e.e === 'dot' || e.e === 'die' || e.e === 'st' || e.e === 'mobs') return apply(e);
+    if (e.e === 'spawn' || e.e === 'reset' || e.e === 'win') { ground = []; for (const v of V.values()) { if (e.e === 'reset') v.mob = []; v.ward = 0; } }
     if (e.e === 'spawn' && (e.sky || '') !== sky) { sky = e.sky || ''; if (sky) { num.push({ x: W / 2, y: 62, txt: D.sky[sky].name, col: D.sky[sky].col, t: -.4, big: 1, slow: 1 }); Sound.fx(sky === 'rain' ? 'storm' : 'charge'); } }
     if (e.e === 'spawn') { [...V.values()].filter(v => v.side).forEach(v => V.delete(v.u)); const have = new Set([...V.keys()]); if (e.units.some(u => !have.has(u.u))) { V.clear(); addSide(e.units, 0); } addSide(e.foes, 1, true); if (e.foes.some(f => f.boss)) { shake = 3; Sound.fx('boss'); } }
     else if (e.e === 'reset' || e.e === 'wipe') { rebuild(false); if (e.e === 'wipe') { V.clear(); Sound.fx('lose'); } }
@@ -125,6 +153,7 @@ const Scene = (() => {
     if (e.e === 'call') { const l = [...V.values()].filter(q => q.side), free = [[108, 124], [108, 184], [84, 108], [30, 184]].map(([a, b]) => [W / 2 + a, b]).find(([a, b]) => !l.some(q => !q.down && Math.hypot(q.x - a, q.y - b) < 26)) || [W / 2 + 100, 150]; addSide([e.unit], 1, true); const q = V.get(e.unit.u); q.x = q.x0 = Math.min(W - 14, free[0]); q.y = q.y0 = free[1]; smoke(q.x, q.y - 12, 8); return Sound.fx('blink'); }
     if (!v) return;
     if (e.e === 'hit') {
+      if (e.o === 'pet' && e.pi === undefined) { const o = V.get(e.a); if (o) o.pl = 1; } // зверь делает выпад со своего места
       v.hp = e.hp; v.fl = 1; v.kb = (v.side ? 1 : -1) * (e.crit ? 7 : 4); number(v, e.v, e.hop ? '#a8e0ff' : e.crit ? '#ffcf5c' : v.side ? '#fff8ea' : '#ff8f80', e.crit, lag(e));
       if (cur && cur.els.length && v.side !== cur.v.side && e.o !== 'pet' && !(cur.seen ||= new Set()).has(v.u)) { cur.seen.add(v.u); impact(v, cur.els, cur.v, cur.v.side ? 1 : cur.v.rank); }
       if (e.aff && cur && !cur.told) { cur.told = 1; const [a, b] = mid(v); num.push({ x: a, y: b + 12, txt: e.aff > 0 ? 'слабое место!' : 'не берёт', col: e.aff > 0 ? '#ffe08a' : '#9fb0b4', t: -.05, small: 1 }); }
@@ -140,7 +169,10 @@ const Scene = (() => {
     else if (e.e === 'revive') { v.hp = e.hp; v.down = false; v.a = 1; const [x, y] = mid(v); number(v, 'Встаёт!', '#ffe08a', 1); for (let i = 0; i < 20; i++) P(x + Math.random() * 20 - 10, y + 12, 0, -30 - Math.random() * 40, '#ffe08a', .8, 2); Sound.fx('bless'); }
     else if (e.e === 'pay') { v.hp = e.hp; number(v, '−' + e.v, '#ff5a70'); const [x, y] = mid(v); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.3; P(x + Math.cos(a) * 20, y + Math.sin(a) * 20, -Math.cos(a) * 40, -Math.sin(a) * 40, '#e2425a', .45, 2.8); } Sound.fx('blood'); }
     else if (e.e === 'link') { for (const u of e.l) { const q = V.get(u); if (q) { q.red = e.red; if (!q.st.includes('link')) q.st.push('link'); } } Sound.fx('chain'); }
-    else if (e.e === 'block') number(v, 'щит', '#c9d8e2');
+    else if (e.e === 'block') { if (!e.pet) number(v, 'щит', '#c9d8e2'); }
+    else if (e.e === 'mobs') { const was = v.mob || [], now = e.mob || []; let hit = -1;
+      for (let i = 0; i < was.length; i++) { const a = was[i].split('|'), b = (now[i] || '').split('|'); if (a[0] !== b[0]) { const q = PS.get(v.u + ':' + i + ':' + a[0]); if (q && now.length < was.length) smoke(q.x, q.y - 12, 6); break; } if (+b[1] < +a[1] && hit < 0) hit = i; }
+      v.mob = now; const q = hit >= 0 && PS.get(v.u + ':' + hit + ':' + now[hit].split('|')[0]); if (q) { q.fl = 1; if (e.v) { num.push({ x: q.x + (Math.random() * 8 - 4), y: q.y - 24, txt: e.v, col: '#ff8f80', t: 0 }); if (num.length > 24) num.shift(); } } else if (e.v) number(v, e.v, '#ffb38a', 0, 0); }
     else if (e.e === 'ward') { v.ward = e.v; v.wm = e.v; const [x, y] = mid(v); fx.push({ ring: 1, x, y, r: 15, col: '#dfe9ee', t: 0, life: .4 }); }
     else if (e.e === 'react') { const q = D.react[e.k], [x, y] = mid(v); num.push({ x, y: y - 16, txt: q.name + '!', col: q.col, t: -.25, big: 1 }); fx.push({ ring: 1, x, y, r: e.k === 'boom' ? 34 : 20, col: q.col, t: 0, life: .45 }); burst(x, y, q.col, e.k === 'boom' ? 20 : 10, 60); shake = Math.max(shake, e.k === 'boom' ? 3 : 1.5); Sound.fx(e.k === 'shatter' ? 'crit' : e.k === 'arc' ? 'zap' : 'bossdie'); }
     else if (e.e === 'zap') { const q = V.get(e.a); if (q) { const [a, b] = mid(q), [c, d] = mid(v); fx.push({ arc: 1, x: a, y: b, x1: c, y1: d, col: '#a8e8ff', t: -lag(e), life: .5, seed: Math.random() * 99, hop: e.hop }); if (e.hop) { fx.push({ ring: 1, x: c, y: d, r: 13, col: '#bfe6ff', t: -lag(e) - .12, life: .3 }); if (e.hop === 1) Sound.fx('storm'); } } }
@@ -152,7 +184,7 @@ const Scene = (() => {
     else if (e.e === 'flee') { v.run = 1; Sound.fx('miss'); }
   }
   function loop(now) {
-    requestAnimationFrame(loop);
+    requestAnimationFrame(loop); if (now - last < 30) return;
     const dt = Math.min(.05, (now - last) / 1000); last = now; if (!cv.clientWidth || document.hidden) return; T += dt;
     let guard = 0; while (!cur && acts.length && guard++ < 9) start(acts.shift());
     if (cur) {
@@ -181,7 +213,7 @@ const Scene = (() => {
     const here = Game.party(z), q = Math.max(.75, W / 440); g.drawImage(Art.bg(here && here.place ? 'p_' + here.place : z), (440 - W / q) / 2, 108 - 81 / q, W / q, H / q, 0, 0, W, H); ambient(); if (sky) skies(dt);
     // след на земле: пара пикселей под ногами каждого врага, не на полэкрана
     if (ground.length) for (const v of V.values()) if (v.side && !v.down && v.a > .5) ground.forEach((q, n) => { const c = COL[q]; for (let i = 0; i < 9; i++) { const a = i * .7 + n, t = calm.matches ? .5 : (T * .7 + i * .37) % 1; g.globalAlpha = .75 * (1 - t); g.fillStyle = c; g.fillRect(Math.round(v.x + Math.cos(a) * (9 + i % 3 * 4)), Math.round(v.y + Math.sin(a) * 4 - t * (q === 'burn' ? 9 : 4)), 2, 2); } g.globalAlpha = 1; });
-    const p = Game.party(z), list = [...V.values()].sort((a, b) => a.y + (a.oy || 0) - b.y - (b.oy || 0));
+    const p = Game.party(z), list = [...V.values()].sort((a, b) => a.y + (a.oy || 0) - b.y - (b.oy || 0)); petSpots(dt);
     { const l = list.filter(v => v.side && !v.down && !v.run), f = l.filter(v => v.st.includes('held')), cx = f.reduce((q, v) => q + v.x0, 0) / (f.length || 1), cy = f.reduce((q, v) => q + v.y0, 0) / (f.length || 1), e = calm.matches ? 1 : Math.min(1, dt * 7); // притяжение сдвигает врагов в кучу
       for (const v of l) { const on = f.length > 1 && f.includes(v); v.x += ((on ? cx + (v.x0 - cx) * .5 : v.x0) - v.x) * e; v.y += ((on ? cy + (v.y0 - cy) * .62 : v.y0) - v.y) * e; v.lift += ((v.st.includes('held') ? .1 : 1) - v.lift) * e; } }
     if (buf.width !== Math.ceil(W) || buf.height !== H) { buf.width = Math.ceil(W); buf.height = H; } pg.clearRect(0, 0, buf.width, H); pg.imageSmoothingEnabled = false; pg.globalAlpha = 1;
@@ -199,7 +231,11 @@ const Scene = (() => {
       if (veil && !calm.matches) { g.globalAlpha = .3 * v.a; const o = Math.sin(T * 5 + v.ph) * 2.5; g.drawImage(Art.dye(v.spr, '#8f7dff'), -w / 2 - o, -h, w, h); g.drawImage(Art.dye(v.spr, '#4a3a9a'), -w / 2 + o, -h, w, h); g.globalAlpha = v.a * v.vis; }
       g.drawImage(v.spr, -w / 2, -h, w, h); for (const k of ['chill', 'poison']) if (v.st.includes(k)) { g.globalAlpha = .34 * v.a; g.drawImage(Art.dye(v.spr, k === 'chill' ? '#6fd0ff' : '#7fd02a'), -w / 2, -h, w, h); g.globalAlpha = v.a * v.vis; break; } if (v.fl > 0) { g.globalAlpha = v.fl * .85 * v.a; g.drawImage(Art.flash(v.spr), -w / 2, -h, w, h); }
       g.restore(); g.globalAlpha = 1; if (!v.down) marks(v, x, y + fly, w, h, dt);
-      if (!v.down && v.mob) v.mob.forEach((m, i) => { const big = m.startsWith('m_'), air = ['m_pact', 'm_storm', 'm_light', 'm_aim', 'm_arcane', 'm_grav', 'm_many', 'm_song', 'm_time'].includes(m), q = Art.fxOf(m), ms = big ? .8 : .5, mw = q.width * ms, mh = q.height * ms; g.save(); g.translate(x + (big ? 24 + i * 13 : 14 + (i % 3) * 9 - 4), y - (big ? (i % 2) * 7 + (air ? 9 : -3) : Math.floor(i / 3) * 8) + (m === 'ghost' ? -8 : 0) + (calm.matches ? 0 : Math.sin(T * (big && !air ? 3 : 6) + i) * 1.5)); g.scale(-1, 1); g.globalAlpha = m === 'ghost' ? .8 : 1; g.drawImage(q, -mw / 2, -mh, mw, mh); g.restore(); });
+      v.mobAt = []; if (!v.down) for (const t of v.pets || []) { const m = t.k, q = t.q, air = AIR.includes(m), twin = m === 'm_twin', img = twin ? v.spr : Art.fxOf(m), ms = twin ? v.s : (m === 'ghost' ? .9 : 1) * formS, lg = Math.max(v.pl || 0, q.pl || 0), mw = img.width * ms, mh = img.height * ms; // двойник выглядит как хозяин
+        const px = q.x + (lg ? Math.sin(lg * Math.PI) * 12 : 0), py = q.y - (air ? 10 : 0), mb = calm.matches ? 0 : Math.sin(T * (air ? 5 : 2.6) + q.x) * (air ? 2 : .9);
+        g.globalAlpha = q.a * .35; g.fillStyle = '#081012'; g.beginPath(); g.ellipse(px, q.y, mw * .34, 2.6, 0, 0, 7); g.fill();
+        g.save(); g.translate(px, py + mb); if (!twin) g.scale(-1, 1); g.globalAlpha = q.a * (m === 'ghost' ? .8 : twin ? .8 : 1); g.drawImage(img, -mw / 2, -mh, mw, mh); if (twin) { g.globalAlpha = q.a * .3; g.drawImage(Art.dye(img, '#8fd0ff'), -mw / 2, -mh, mw, mh); } if (q.fl > 0) { g.globalAlpha = q.fl * .85 * q.a; g.drawImage(Art.flash(img), -mw / 2, -mh, mw, mh); } g.restore(); g.globalAlpha = 1;
+        t.lx = px; t.top = py - mh; v.mobAt.push([px, py - mh / 2, Math.max(11, mw / 2), Math.max(11, mh / 2)]); }
       v.top = y + fly - h; v.lx = x;
     }
     tether(list); paintAll(dt);
@@ -246,6 +282,12 @@ const Scene = (() => {
       g.font = '700 8px "Handjet", sans-serif'; g.fillStyle = '#fff'; g.fillText(`${Math.max(0, Math.round(v.hp))}/${v.hpm}`, x, y - 1.2);
       if (v.st.length || v.ward > 0) dials(v, x, y - (v.boss ? 24 : 22), dt);
     }
+    for (const v of list) if (!v.side && !v.down && v.a >= .5) for (const t of v.pets || []) { if (t.q.a < .5 || t.lx === undefined) continue; // существо подписано как боец: имя, полоса, числа
+      const bw = 30, name = petName(t.k); g.font = '700 7.5px "Handjet", sans-serif'; const half = Math.max(bw, g.measureText(name).width) / 2 + 2, x = Math.max(half, Math.min(W - half, t.lx)), y = Math.max(16, t.top - 2); g.textAlign = 'center';
+      if (formN > 10) { g.fillStyle = '#0d1518'; g.fillRect(x - 11, y - 4, 22, 4); g.fillStyle = '#2f8f5b'; g.fillRect(x - 10, y - 3, 20 * cl(t.pc / 100), 2); continue; }
+      if (formN > 6) { text(name, x, y - 4.5, 6, '#cfe8d6'); g.fillStyle = '#0d1518'; g.fillRect(x - 13, y - 4, 26, 4); g.fillStyle = '#2f8f5b'; g.fillRect(x - 12, y - 3, 24 * cl(t.pc / 100), 2); continue; } // трое и больше: имя и тонкая полоса, числа в карточке существа
+      text(name, x, y - 8.5, 6, '#cfe8d6'); g.fillStyle = '#0d1518'; g.fillRect(x - bw / 2 - 1, y - 7.5, bw + 2, 8); g.fillStyle = '#2f8f5b'; g.fillRect(x - bw / 2, y - 6.5, bw * cl(t.pc / 100), 6);
+      if (t.hp !== null) { g.font = '700 7px "Handjet", sans-serif'; g.fillStyle = '#fff'; g.fillText(`${t.hp}/${t.hpm}`, x, y - 1.2); } }
   }
   function text(t, x, y, s, col) { g.font = `700 ${s * 1.25}px "Handjet", sans-serif`; g.lineWidth = s * .28; g.strokeStyle = '#0d1518'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); }
   function skies(dt) { // дождь косыми штрихами и круги на земле, жара маревом
@@ -282,6 +324,7 @@ const Scene = (() => {
   function hit(px, py) { // кто под пальцем: { hero }, { foe } или { skill } по надписи с названием умения
     const r = cv.getBoundingClientRect(), x = (px - r.left) * cv.width / r.width / k, y = (py - r.top) * cv.height / r.height / k;
     if (banner && Math.abs(y - 58) < 12 && Math.abs(x - W / 2) < 60) return { skill: banner.who.side ? `f:${banner.who.key}:${Math.max(0, D.enemies[banner.who.key].skills.findIndex(q => q.name === banner.txt))}` : banner.who.id };
+    for (const v of V.values()) if (!v.side && v.mobAt) for (let i = 0; i < v.mobAt.length; i++) { const [mx, my, rw, rh] = v.mobAt[i]; if (Math.abs(x - mx) <= rw && Math.abs(y - my) <= rh + 2) return { pet: v.id + ':' + i }; }
     const l = [...V.values()].filter(v => v.a > .2 && Math.abs(x - v.x) < 24 && y > v.y - v.spr.height * v.s - (v.st.length || v.ward > 0 ? 42 : 26) && y < v.y + 10).sort((a, b) => Math.hypot(a.x - x, a.y - 20 - y) - Math.hypot(b.x - x, b.y - 20 - y))[0];
     return l ? l.side ? { foe: l.key + ':' + l.u } : { hero: l.id } : null;
   }

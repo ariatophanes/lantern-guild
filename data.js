@@ -161,6 +161,8 @@ D.wrong = { w: ['Я даже не знаю, с какой стороны за э
 // Враги: drops [предмет, шанс, мин, макс]
 D.enemies = {
   wolf: { name: 'Серый волк', hp: 42, atk: 7, def: 0, mdef: 0, dex: 7, xp: 9, coin: 1, spr: 'wolf', col: ['#6a727c', '#a8b2bc', '#ffb347'], drops: [['pelt', .4, 1, 2], ['fang', .28, 1, 1]], text: 'Держится стаей и берёт числом.' },
+  pup: { name: 'Волк из стаи', like: 'wolf', size: .8, tint: 'rgba(10,14,24,.3)', hp: 24, atk: 5, def: 0, mdef: 0, dex: 8, xp: 6, coin: 1, spr: 'wolf', col: ['#565e68', '#8e98a2', '#ffb347'], drops: [['pelt', .3, 1, 1], ['fang', .2, 1, 1]], text: 'Один слаб. Одни они не ходят.' },
+  tusk: { name: 'Секач', like: 'boar', size: 1.35, tint: 'rgba(40,8,0,.34)', hp: 230, atk: 11, def: 14, mdef: 0, dex: 3, xp: 34, coin: 5, spr: 'boar', col: ['#3e2a22', '#7a5440', '#f0e8d2'], drops: [['pelt', 1, 2, 4], ['fang', .8, 1, 2]], text: 'Шкура в палец толщиной. Мелкие удары в ней вязнут.' },
   boar: { name: 'Кабан', hp: 62, atk: 6, def: 8, mdef: 0, dex: 3, xp: 10, coin: 1, spr: 'boar', col: ['#6b4636', '#a8785a', '#f0e8d2'], drops: [['pelt', .5, 1, 2], ['fang', .2, 1, 1]], text: 'Толстая шкура, короткая память.' },
   treant: { name: 'Пенёк', hp: 70, atk: 8, def: 10, mdef: 0, dex: 2, xp: 13, coin: 1, spr: 'stump', col: ['#5d4230', '#9a7350', '#9fd06a'], drops: [['wood', .8, 1, 3], ['fiber', .5, 1, 2], ['amber', .04, 1, 1]], text: 'Когда-то был дубом и очень этим гордится.' },
   moth: { name: 'Лунная моль', hp: 34, atk: 8, def: 0, mdef: 10, dex: 14, xp: 12, coin: 2, fly: 1, ranged: 1, magic: 1, spr: 'moth', col: ['#7a8ac0', '#d5dcff', '#ffe96b'], drops: [['fiber', .6, 1, 2], ['copper', .35, 1, 2]], text: 'Летает. В ближнем бою не достать.' },
@@ -189,13 +191,13 @@ D.enemies = {
 };
 
 D.zones = {
-  forest: { name: 'Шепчущий бор', sub: 'Первые вылазки', size: 4, dark: 0, goal: 30, boss: 'oak', pool: [['wolf', 30], ['boar', 24], ['treant', 20], ['moth', 12], ['mole', 14]], rare: ['hare', .04], forage: ['wood', 'fiber', 'copper'],
+  forest: { name: 'Шепчущий бор', size: 4, dark: 0, goal: 30, boss: 'oak', extra: ['pup', 'tusk'], pool: [['wolf', 30], ['boar', 24], ['treant', 20], ['moth', 12], ['mole', 14]], rare: ['hare', .04], forage: ['wood', 'fiber', 'copper'],
     letter: 'Мастер, фонарь на башне снова горит. Впервые за девять лет! Значит, люди пойдут на свет, и работы хватит. Начните с бора: дорога заросла, а Шепчун совсем обнаглел. Смотритель Агния.' },
-  salt: { str: 1.18, name: 'Белая пустошь', sub: 'Нужен дальний бой', size: 4, dark: 0, goal: 30, boss: 'worm', pool: [['crab', 24], ['beetle', 24], ['vult', 20], ['raider', 18], ['witch', 14]], rare: ['ghostd', .035], forage: ['salt', 'iron'],
+  salt: { str: 1.18, name: 'Белая пустошь', size: 4, dark: 0, goal: 30, boss: 'worm', pool: [['crab', 24], ['beetle', 24], ['vult', 20], ['raider', 18], ['witch', 14]], rare: ['ghostd', .035], forage: ['salt', 'iron'],
     letter: 'За бором соль до самого неба. Караванщики клянутся, что ночью слышат колокол, хотя ближайшая звонница утонула вместе с городом. Возьмите тех, кто достаёт до птиц. Агния.' },
-  crypt: { str: 1.22, name: 'Утонувшие склепы', sub: 'Тьма 40, нужны свет и магия', size: 4, dark: 40, goal: 30, boss: 'warden', pool: [['skel', 30], ['bat', 20], ['wisp', 20], ['mourn', 22]], rare: ['mimic', .05], forage: ['bone', 'silver'],
+  crypt: { str: 1.22, name: 'Утонувшие склепы', size: 4, dark: 40, goal: 30, boss: 'warden', pool: [['skel', 30], ['bat', 20], ['wisp', 20], ['mourn', 22]], rare: ['mimic', .05], forage: ['bone', 'silver'],
     letter: 'Мы нашли город. Он под водой только наполовину. Свет внутри гаснет сам, поэтому берите светоносцев, фонари или тех, кому темнота по душе. И не верьте сундукам. Агния.' },
-  tower: { str: 1.45, name: 'Немая звонница', sub: 'Рейд на 5 героев', size: 5, raid: 1, dark: 25, goal: 6, boss: 'bell', cd: 3600, stages: [['acol', 'acol', 'skel'], ['gong', 'acol', 'acol'], ['wisp', 'wisp', 'gong'], ['gong', 'gong', 'acol'], ['mourn', 'mourn', 'gong', 'acol'], ['bell', 'acol', 'acol']], forage: [],
+  tower: { str: 1.45, name: 'Немая звонница', size: 5, raid: 1, dark: 25, goal: 6, boss: 'bell', cd: 3600, stages: [['acol', 'acol', 'skel'], ['gong', 'acol', 'acol'], ['wisp', 'wisp', 'gong'], ['gong', 'gong', 'acol'], ['mourn', 'mourn', 'gong', 'acol'], ['bell', 'acol', 'acol']], forage: [],
     letter: 'Это он гасит огни. Звонарь остался на посту, когда все ушли, и теперь ненавидит любой свет, который зовёт людей домой. Верните ему голос. Или заберите его. Агния.' },
 };
 D.zoneOrder = ['forest', 'salt', 'crypt', 'tower'];

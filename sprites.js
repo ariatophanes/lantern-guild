@@ -8,6 +8,8 @@ const Art = (() => {
   const cache = {};
   function sprite(key) {
     if (cache[key]) return cache[key];
+    const kin = key[0] === 'f' ? D.enemies[key.slice(1)] : key[0] === 'i' ? D.items[key.slice(1)] : null;
+    if (!ART.map[key] && kin && kin.like) { const b = sprite(key[0] + kin.like), z = kin.size || 1, c = mk(Math.round(b.width * z), Math.round(b.height * z)), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(b, 0, 0, c.width, c.height); g.globalCompositeOperation = 'source-atop'; g.fillStyle = kin.tint || 'rgba(0,0,0,.25)'; g.fillRect(0, 0, c.width, c.height); c.k = b.k; return cache[key] = c; } // родня: та же картинка, другой рост и масть
     if (!ART.map[key]) { console.error('нет картинки ' + key); return cache[key] = mk(2, 2); } const [x, y, w, h] = ART.map[key], c = mk(w, h); c.getContext('2d').drawImage(atlas, x, y, w, h, 0, 0, w, h);
     c.k = DRAWN.includes(key) ? 1 : .8; return cache[key] = c;
   }
@@ -19,7 +21,7 @@ const Art = (() => {
     if (laws.length > 1) put(L.cloak[j.ic]); put(L.base[f ? 'f' : 'm']); put(L.boots); put(L.legs[j.line] || L.legs0); put(k.body); if (k.head) put(k.head); else put(L.hair[f ? 'f' : 'm']); put(k.weapon); put(k.off);
     const d = g.getImageData(0, 0, 38, 46).data; let x0 = 38, x1 = 0, y0 = 46, y1 = 0; for (let y = 0; y < 46; y++) for (let x = 0; x < 38; x++) if (d[(y * 38 + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const w = x1 - x0 + 1, h = y1 - y0 + 1, c = mk(w + 2, h + 2), p = c.getContext('2d'); p.translate(w + 2, 0); p.scale(-1, 1);
-    if (laws.length > 2) { const ring = fill(o, '#ffd24a'); for (const [a, b] of [[0, 1], [2, 1], [1, 0], [1, 2]]) p.drawImage(ring, x0, y0, w, h, a, b, w, h); }
+    if (laws.length > 5) { const ring = fill(o, '#ffd24a'); for (const [a, b] of [[0, 1], [2, 1], [1, 0], [1, 2]]) p.drawImage(ring, x0, y0, w, h, a, b, w, h); }
     p.drawImage(o, x0, y0, w, h, 1, 1, w, h); c.k = .8; return cache[key] = c;
   }
   function hero(id, ln, f, laws) {
@@ -49,7 +51,7 @@ const Art = (() => {
   const urls = {}, url = (id, f) => urls[id] || (urls[id] = f().toDataURL());
   const img = (id, f, cls) => `<img class="px ${cls || ''}" src="${url(id, f)}" alt="">`;
   const show = (key, cls, dim) => img(key + (dim ? '-' : ''), () => dim ? fill(sprite(key), '#0c181b') : sprite(key), cls);
-  const item = (it, cls) => show('i' + it.split('~')[0], cls), nk = k => D.ess[k] && D.ess[k].ic || k, node = (k, cls, dim) => show('n' + nk(k), cls, dim), face = (h, cls, dim) => { const c = typeof h === 'string' ? { cls: h, ln: D.cls(h).line } : h, id = ['h', c.cls, c.ln, c.f ? 1 : 0, c.laws && c.laws[0] || '', (c.laws || []).length, dim ? 1 : 0].join('|'); return img(id, () => dim ? fill(hero(c.cls, c.ln, c.f, c.laws), '#0c181b') : hero(c.cls, c.ln, c.f, c.laws), cls); }, foe = (k, cls, dim) => show('f' + k, cls, dim);
+  const item = (it, cls) => show('i' + it.split('~')[0].split('@')[0], cls), nk = k => D.ess[k] && D.ess[k].ic || k, upic = k => D.up[k] && D.up[k].pic || 'n' + nk(k), node = (k, cls, dim) => show(upic(k), cls, dim), face = (h, cls, dim) => { const c = typeof h === 'string' ? { cls: h, ln: D.cls(h).line } : h, id = ['h', c.cls, c.ln, c.f ? 1 : 0, c.laws && c.laws[0] || '', (c.laws || []).length, dim ? 1 : 0].join('|'); return img(id, () => dim ? fill(hero(c.cls, c.ln, c.f, c.laws), '#0c181b') : hero(c.cls, c.ln, c.f, c.laws), cls); }, foe = (k, cls, dim) => show('f' + k, cls, dim);
 
   const I = {
     tent: ['....22....', '....2.....', '...1221...', '...1221...', '..122221..', '..121121..', '.12111121.', '.12111121.', '1221111221', '1111111111'],
@@ -125,5 +127,7 @@ const Art = (() => {
   }, cls);
   // значок состояния для сцены: тот же рисунок, что и в окнах
   const signs = {}; const sign = k => signs[k] || (signs[k] = (() => { const c = mk(10, 10), g = c.getContext('2d'); I['s_' + k].forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') { g.fillStyle = ch === '1' ? D.status[k].col : '#fff'; g.fillRect(x, y, 1, 1); } })); return c; })());
-  return { ready, sign, hero, node, node8: k => sprite('n' + nk(k)), fxOf, ofFoe, flash, dye, item, icon, face, foe, bg: z => bgs[z] || bgs[(D.zones[z] || {}).bg] || bgs.forest, pic: sprite, tale: (k, cls) => show(k, cls), mk };
+  const bgc = {}; // земля без своего фона берёт чужой и перекрашивает его: один раз, в запас
+  function bgOf(z) { if (bgs[z]) return bgs[z]; const Z = D.zones[z] || {}, b = bgs[Z.bg] || bgs.forest; if (!Z.bgTint || !b.width) return b; if (!bgc[z]) { const c = mk(b.width, b.height), g = c.getContext('2d'); g.drawImage(b, 0, 0); g.globalCompositeOperation = 'color'; g.fillStyle = Z.bgTint[0]; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; g.fillStyle = Z.bgTint[1]; g.fillRect(0, 0, c.width, c.height); bgc[z] = c; } return bgc[z]; }
+  return { ready, sign, hero, node, node8: k => sprite(upic(k)), fxOf, ofFoe, flash, dye, item, icon, face, foe, bg: bgOf, pic: sprite, tale: (k, cls) => show(k, cls), mk };
 })();

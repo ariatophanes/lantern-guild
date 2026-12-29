@@ -35,29 +35,34 @@ fx('ro4', 'fall', 'revive', { v: [.2, .25, .3, .4, .5] }, l => `Раз за бо
 fx('jest', 'hit', 'chaos', { n: [8, 7, 6, 5, 3] }, every('бьёт случайным заклинанием', [8, 7, 6, 5, 3]));
 fx('hel3', 'start', 'shieldall', { v: [.05, .06, .08, .1, .12] }, l => `В начале боя закрывает отряд щитом на ${P([.05, .06, .08, .1, .12][l])} здоровья`);
 fx('crw4', 'hit', 'mini', { n: [10, 9, 8, 7, 6], v: [.35, .35, .4, .4, .5] }, every('выпускает умение вполсилы', [10, 9, 8, 7, 6]));
-fx('quiv', 'hit', 'fan', { n: [8, 7, 6, 5, 4], v: [.5, .5, .55, .6, .65] }, every('летит ещё в двух врагов', [8, 7, 6, 5, 4]));
-fx('tow3', 'hurt', 'thorns', { v: [.2, .25, .3, .36, .45] }, l => `Возвращает врагу ${P([.2, .25, .3, .36, .45][l])} полученного урона`);
+fx('quiv', 'hit', 'mark', { v: [3, 4, 5, 6, 8] }, l => `Первый удар в бою метит врага, ходов: ${[3, 4, 5, 6, 8][l]}`);
+fx('tow3', 'pas', 'secondskin', { v: [1, 1, 2, 2, 3] }, l => [1, 1, 2, 2, 3][l] === 1 ? 'Первый удар по владельцу в бою не наносит урона' : `Первые ${[1, 1, 2, 2, 3][l]} удара по владельцу в бою не наносят урона`);
 fx('dead', 'kill', 'mana', { v: [8, 11, 14, 18, 24] }, l => `За каждого убитого даёт ${[8, 11, 14, 18, 24][l]} маны`);
-fx('sil4', 'dodge', 'strike', { v: [.8, .9, 1, 1.2, 1.5] }, l => `Уклонившись, отвечает ударом на ${P([.8, .9, 1, 1.2, 1.5][l])} урона`);
+fx('sil4', 'dodge', 'mana', { v: [4, 5, 6, 8, 10] }, l => `Уклонившись, получает ${[4, 5, 6, 8, 10][l]} маны`);
 fx('fangn', 'hit', 'bleed', { n: [6, 5, 4, 3, 2] }, every('ранит', [6, 5, 4, 3, 2]));
 fx('tear', 'cast', 'mend', { v: [.25, .32, .4, .5, .65] }, l => `Умение лечит самого раненого на ${P([.25, .32, .4, .5, .65][l])} урона`);
 fx('hrt4', 'hit', 'burnall', { n: [8, 7, 6, 5, 4] }, every('поджигает всех врагов', [8, 7, 6, 5, 4]));
 fx('spoon', 'kill', 'heal', { v: [.04, .05, .06, .08, .1] }, l => `За каждого убитого возвращает ${P([.04, .05, .06, .08, .1][l])} здоровья`);
-fx('innr', 'start', 'mana', { v: [10, 14, 18, 23, 30] }, l => `Начинает бой с ${[10, 14, 18, 23, 30][l]} маны`);
-fx('hop', 'dodge', 'strike', { v: [.6, .7, .8, 1, 1.2] }, l => `Уклонившись, отвечает ударом на ${P([.6, .7, .8, 1, 1.2][l])} урона`);
+fx('innr', 'start', 'heal', { v: [.06, .08, .1, .12, .15] }, l => `В начале боя возвращает ${P([.06, .08, .1, .12, .15][l])} здоровья`);
+fx('hop', 'pas', 'hare', { v: [.6, .7, .8, .9, 1] }, l => l === 4 ? 'В первый ход боя по владельцу нельзя попасть' : `В первый ход боя уходит от ${P([.6, .7, .8, .9, 1][l])} ударов`);
 fx('flask', 'hit', 'chaos', { n: [8, 7, 6, 5, 4] }, every('бьёт случайным заклинанием', [8, 7, 6, 5, 4]));
-fx('xhive', 'hit', 'fan', { n: [5, 4, 3, 2, 1], v: [.5, .5, .55, .6, .6] }, every('летит ещё в двух врагов', [5, 4, 3, 2, 1]));
-fx('xstar', 'hit', 'wave', { n: [8, 7, 6, 5, 4], v: [.5, .5, .55, .6, .7] }, every('бьёт всех врагов', [8, 7, 6, 5, 4]));
+fx('xhive', 'hit', 'manathief', { v: [3, 4, 5, 6, 8] }, l => `Каждый удар отнимает у врага ${[3, 4, 5, 6, 8][l]} маны`);
+fx('xstar', 'pas', 'glass', {}, () => 'Урон вдвое выше, здоровье вдвое ниже'); D.items.xstar.M = { mul: { atk: 2, hp: .5 } };
 fx('xwick', 'cast', 'sheen', { v: [.12, .16, .2, .25, .3] }, l => `После умения следующая атака сильнее на ${P([.12, .16, .2, .25, .3][l])} за каждый вид урона в умении`);
-fx('xice', 'aim', 'fresh', { v: [.3, .36, .43, .52, .7] }, l => `Первый удар по целому врагу сильнее на ${P([.3, .36, .43, .52, .7][l])}`);
+fx('xice', 'pas', 'clean', { v: [.25, .3, .35, .42, .5] }, l => `Сам состояний не накладывает. По врагам без состояний бьёт на ${P([.25, .3, .35, .42, .5][l])} сильнее`);
 fx('xbolt', 'crit', 'mana', { v: [3, 4, 5, 6, 8] }, l => `Крит даёт ${[3, 4, 5, 6, 8][l]} маны`);
-fx('ga3', 'hurt', 'thorns', { v: [.24, .3, .36, .44, .55] }, l => `Возвращает врагу ${P([.24, .3, .36, .44, .55][l])} полученного урона`);
-fx('gh4', 'hit', 'wave', { n: [10, 9, 8, 7, 5], v: [.5, .5, .5, .55, .6] }, every('бьёт всех врагов', [10, 9, 8, 7, 5]));
+fx('ga3', 'fall', 'will', { v: [.5, .6, .7, .85, 1] }, l => `Падая, отдаёт ${P([.5, .6, .7, .85, 1][l])} своей атаки самому сильному союзнику до конца боя`);
+fx('gh4', 'pas', 'silence', { v: [1, 1, 2, 2, 3] }, l => [1, 1, 2, 2, 3][l] === 1 ? 'Первый враг, применивший умение в бою, остаётся без маны' : `Первые ${[1, 1, 2, 2, 3][l]} умения врагов в бою срываются: враг остаётся без маны`);
 
 // Уровни вещей. Улучшенная вещь это отдельная запись «sw2~3», в списках D.items видны только обычные
 D.baseId = id => id.split('~')[0]; D.lvl = id => +(id.split('~')[1] || 1); D.MAXL = 5;
 const hide = (o, k, value) => Object.defineProperty(o, k, { value, enumerable: false });
-for (const d of Object.values(D.items)) if (d.kind === 'gear') {
+D.sized = D.sized || []; D.plain = id => id.split('~')[0].split('@')[0]; D.sizeOf = id => (D.items[id] || {}).size || 'M'; D.SIZES = { S: [.67, 'малый'], M: [1, 'обычный'], L: [1.5, 'большой'] };
+D.resized = (id, z) => { const l = id.split('~')[1], n = D.plain(id) + (z === 'M' ? '' : '@' + z) + (l ? '~' + l : ''); return D.items[n] ? n : null; };
+// Шлем, броню и обувь шьют под размер героя: малый на треть дешевле, большой в полтора раза дороже
+D.sizes = () => { for (const d of Object.values(D.items)) if (d.kind === 'gear' && 'hab'.includes(d.slot) && !d.base && !d.size && d.rec && !D.items[d.id + '@L']) for (const z of ['S', 'L']) { const k = D.SIZES[z][0], rec = {}; for (const m in d.rec) rec[m] = D.items[m] && D.items[m].quest ? d.rec[m] : Math.max(1, Math.ceil(d.rec[m] * k));
+  const v = { ...d, id: d.id + '@' + z, name: `${d.name}, ${D.SIZES[z][1]}`, size: z, plain: d.id, rec, price: Math.round(d.price * k), time: d.time && Math.round(d.time * k) }; hide(D.items, v.id, v); hide(D.lore, v.id, D.lore[d.id]); if (D.tags[d.id]) hide(D.tags, v.id, D.tags[d.id]); D.sized.push(v); } };
+D.levels = () => { D.sizes(); for (const d of [...Object.values(D.items), ...D.sized]) if (d.kind === 'gear' && !d.base && !D.items[d.id + '~2']) {
   const law = (f, l) => [f, ...D.lawText(D.lawAt(d.law, l)), ...D.lawText(D.lawAt(d.lawAll, l)).map(t => 'Весь отряд: ' + t[0].toLowerCase() + t.slice(1))].filter(Boolean).join('. ');
   d.fxText = law(d.fx ? d.fx.text(0) : '', 1);
   for (let l = 2; l <= D.MAXL; l++) {
@@ -66,7 +71,7 @@ for (const d of Object.values(D.items)) if (d.kind === 'gear') {
     hide(D.items, id, { ...d, id, name: `${d.name} ${['', '', 'II', 'III', 'IV', 'V'][l]}`, st, lvl: l, base: d.id, rec: null, price: Math.round(d.price * (1 + l * .6)), law: d.law && D.lawAt(d.law, l), lawAll: d.lawAll && D.lawAt(d.lawAll, l), fxText: law(d.fx ? d.fx.text(l - 1) : '', l) });
     hide(D.lore, id, D.lore[d.id]); if (D.tags[d.id]) hide(D.tags, id, D.tags[d.id]);
   }
-}
+} }; D.levels();
 // Цена улучшения: половина материалов рецепта за каждый уровень и монеты
 D.upg = id => { const l = D.lvl(id), d = D.items[D.baseId(id)]; if (l >= D.MAXL) return null; const mats = {}; for (const m in d.rec || { iron: 12, wood: 20 }) if (!D.items[m].quest) mats[m] = Math.ceil((d.rec ? d.rec[m] : { iron: 12, wood: 20 }[m]) * .5 * l); if (mats.tongue) mats.tongue = 1; return { to: D.baseId(id) + '~' + (l + 1), mats, coin: Math.round(d.price * .5 * l) }; };
 }

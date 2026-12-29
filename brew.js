@@ -4,6 +4,8 @@
 const foe = (k, weak, hard) => Object.assign(D.enemies[k], { weak: weak.split(' '), hard: hard.split(' ') });
 foe('wolf', 'fire steel', 'beast');
 foe('boar', 'venom chains gold', 'stone');
+foe('pup', 'fire storm', 'beast');
+foe('tusk', 'arcane venom', 'steel stone');
 foe('treant', 'fire steel', 'stone');
 foe('moth', 'aim fire', 'shadow');
 foe('mole', 'light aim', 'stone');
@@ -33,6 +35,8 @@ const sk = (k, ...l) => { D.enemies[k].skills = l.map(([name, text, o]) => ({ na
 sk('hare', ['Лунный блик', 'Слепит глаза и готовится удрать', { mul: .5, st: ['fog', .7, 2], fx: 'light' }]);
 sk('wolf', ['Вой', 'Вся стая бьёт сильнее', { buff: ['fury', 2], all: 1, fx: 'beast' }]);
 sk('boar', ['Разбег', 'Сильный удар, может оглушить', { mul: 1.4, st: ['stun', .3, 1], fx: 'stone' }]);
+sk('pup', ['Хватка', 'Вцепляется и не отпускает: рана кровоточит', { mul: 1.1, st: ['bleed', .5, 2], fx: 'beast' }]);
+sk('tusk', ['Разбег', 'Сильный удар, может оглушить', { mul: 1.5, st: ['stun', .35, 1], fx: 'stone' }]);
 sk('treant', ['Толстая кора', 'Прячется за щит', { ward: .3 }]);
 sk('moth', ['Пыльца', 'Двое героев чаще мажут', { mul: .3, n: 2, st: ['fog', 1, 2], fx: 'light' }]);
 sk('mole', ['Горсть земли', 'Кидает землю в глаза', { mul: .8, st: ['fog', 1, 2], fx: 'stone' }]);

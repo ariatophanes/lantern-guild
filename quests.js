@@ -14,6 +14,7 @@ D.quests = [
   { id: 'plank', name: 'Мост через овраг', text: 'Старосте нужны доски и верёвки', pay: { wood: 40, fiber: 20 }, give: { item: ['door', 1] }, after: ['order'] },
   { id: 'care', name: 'Все дома', text: 'Пройди 8 волн подряд, чтобы никто не упал', need: 8, val: c('safe'), give: { coin: 320 }, zone: 'forest', after: ['moth'] },
   { id: 'triple', name: 'Закон джунглей', text: 'Выбери герою специализацию: она открывается на 5 уровне', need: 1, val: c('node'), give: { item: ['flask', 1] }, after: ['moth'] },
+  { id: 'twice', name: 'Семь раз отмерь', text: 'Сделай второй выбор в дереве любого героя', need: 2, val: c('node'), give: { item: ['reset', 1] }, after: ['triple'] },
   { id: 'stump', name: 'Горькие корни', text: 'Победи 12 пеньков', need: 12, run: 1, val: k('treant'), give: { coin: 320 }, zone: 'forest', after: ['oak'] },
   { id: 'boar', name: 'Сорвался с цепи', text: 'Победи 12 кабанов', need: 12, run: 1, val: k('boar'), give: { coin: 320 }, zone: 'forest', after: ['oak'] },
   { id: 'hare', name: 'За двумя зайцами', text: 'Победи лунного зайца, он попадается редко', need: 1, run: 1, val: k('hare'), give: { item: ['hop', 1] }, zone: 'forest', after: ['care'] },
@@ -33,12 +34,12 @@ D.quests = [
   { id: 'crack', name: 'Стеклодув наоборот', text: 'Расколи 10 замёрзших врагов тяжёлым ударом', need: 10, val: c('shatter'), give: { item: ['everice', 1] }, after: ['crab'] },
   { id: 'arc', name: 'Поймать молнию', text: 'Устрой 15 замыканий: ударь умением с молнией по мокрому врагу. Мокнут под дождём', need: 15, val: c('arc'), give: { item: ['bolt', 1] }, after: ['vult'] },
   { id: 'solo', name: 'Один в поле', text: 'Победи босса отрядом из одного героя', need: 1, run: 1, val: c('solo'), give: { item: ['star', 1] }, after: ['worm'] },
-  { id: 'book', name: 'Большая перемена', text: 'Выбери героям 12 узлов дерева: специализации, таланты и вершины', need: 12, val: c('node'), give: { item: ['queen', 1] }, after: ['triple'], zone: 'salt' },
+  { id: 'book', name: 'Большая перемена', text: 'Выбери героям 12 узлов дерева', need: 12, val: c('node'), give: { item: ['queen', 1] }, after: ['triple'], zone: 'salt' },
   // Утонувшие склепы и звонница
   { id: 'skel', name: 'Лежать!', text: 'Победи 15 утопленников', need: 15, run: 1, val: k('skel'), give: { item: ['skull', 1] }, zone: 'crypt' },
   { id: 'warden', name: 'Ключ от последней двери', text: 'Победи Смотрителя склепа, он ждёт на 10-й волне', need: 1, val: k('warden'), give: { coin: 320 }, zone: 'crypt', boss: 1 },
   { id: 'grave', name: 'Имена на камне', text: 'Плакальщицы просят кость и серебро, чтобы вырезать имена заново', pay: { bone: 40, silver: 20 }, give: { item: ['star', 1] }, zone: 'crypt', after: ['skel'] },
-  { id: 'myth', name: 'Живая легенда', text: 'Доведи героя до вершины дерева: она открывается на 15 уровне', need: 1, val: s => s.heroes.filter(h => (h.laws || []).length >= 3).length, give: { item: ['wick', 1] }, zone: 'crypt', after: ['triple'] },
+  { id: 'myth', name: 'Живая легенда', text: 'Доведи героя до третьей ступени дерева: она открывается на 30 уровне', need: 1, val: s => s.heroes.filter(h => (h.laws || []).length >= 3).length, give: { item: ['wick', 1] }, zone: 'crypt', after: ['triple'] },
   { id: 'bell', name: 'Тишина закончилась', text: 'Победи Безголосого Звонаря', need: 1, val: k('bell'), give: { item: ['voice', 1] }, zone: 'tower', boss: 1 },
   // Письма от врагов и боссов. foe: кто пишет. Показываются в заказах
   { id: 'l_oak', foe: 'oak', name: 'До встречи, дровосеки', text: 'Старый Шепчун просит плед', pay: { pelt: 14, fiber: 14 }, give: { coin: 320 }, zone: 'forest' },
