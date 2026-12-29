@@ -44,17 +44,26 @@ mat('fiber', 'Волокно', 1, 'fiber', ['#5d8a4a', '#a8cf7a'], 'Крепки
 mat('copper', 'Медная руда', 2, 'ore', ['#b0603a', '#f0a070'], 'Рыжие жилы попадаются у самых корней.');
 mat('pelt', 'Шкура', 2, 'pelt', ['#7a5a48', '#b38a6d'], 'Плотная, пахнет дымом.');
 mat('fang', 'Клык', 3, 'fang', ['#d9cdb5', '#fff7e4'], 'Острый даже после смерти хозяина.');
+mat('plantn', 'Подорожник', 2, 'fiber', ['#4fa04a', '#b8e88a'], 'Растёт там, где много ходят. Идёт в зелья здоровья.');
+mat('berry', 'Волчья ягода', 2, 'gem', ['#c42a4a', '#ffc0cc'], 'Сырой не ешь. В настое полезна.');
+mat('dew', 'Лунная роса', 2, 'drop', ['#8fd0f4', '#ffffff'], 'Собирают до рассвета. Идёт в зелья маны.');
+mat('bark', 'Береста', 2, 'log', ['#f0e8dc', '#ffffff'], 'На ней пишут свитки.');
+mat('coal', 'Древесный уголь', 2, 'ore', ['#3c3e4a', '#c8d0e8'], 'Идёт в бомбы. Пальцы потом не отмыть.');
 mat('amber', 'Живой янтарь', 18, 'gem', ['#c9791f', '#ffcf5c'], 'Внутри что-то шевелится.');
 mat('fluff', 'Лунный пух', 90, 'fluff', ['#c9d6f0', '#ffffff'], 'Мех зайца, которого никто не видел дважды.');
 mat('salt', 'Розовая соль', 4, 'ore', ['#c9788a', '#ffd0d8'], 'Соль Белой пустоши чуть светится.');
 mat('chitin', 'Хитин', 5, 'shell', ['#4f4a78', '#9a92d8'], 'Легче железа и почти такой же прочный.');
 mat('feather', 'Перо падальщика', 5, 'feather', ['#8a4a3a', '#e09a78'], 'Летит туда, где тише.');
 mat('iron', 'Железный лом', 6, 'bar', ['#6a7680', '#b7c4cc'], 'Остатки караванов.');
+mat('cactus', 'Цвет кактуса', 5, 'fiber', ['#f0609a', '#ffd24a'], 'Цветёт одну ночь. Идёт в зелья.');
+mat('papyr', 'Сухой папирус', 5, 'cloth', ['#d8b86a', '#f0e0a8'], 'На нём пишут свитки пустоши.');
 mat('glass', 'Стеклянный шип', 38, 'shard', ['#3f8f9a', '#a5f0ee'], 'Молния попала в песок.');
 mat('mirage', 'Осколок миража', 160, 'mirror', ['#7a6ab8', '#e8d8ff'], 'Показывает место, где тебя нет.');
 mat('bone', 'Старая кость', 8, 'bone', ['#b8ad94', '#f0e8d2'], 'Лучше не спрашивать чья.');
 mat('shroud', 'Саван', 9, 'cloth', ['#5a6a70', '#a5b8ba'], 'Нити ещё помнят молитвы.');
 mat('silver', 'Серебро', 11, 'bar', ['#8a9ab0', '#eaf2ff'], 'Монеты, которыми закрывали глаза.');
+mat('moss', 'Могильный мох', 9, 'fiber', ['#5aa050', '#b8f07a'], 'Светится в темноте. Идёт в зелья и гнилые бомбы.');
+mat('wax', 'Церковный воск', 9, 'drop', ['#efe0b0', '#ffffff'], 'Огарки со старых служб. Идёт в свитки и огонь.');
 mat('ecto', 'Эктоплазма', 70, 'drop', ['#2f8a72', '#8ff5cf'], 'Холодная и немного грустная.');
 mat('pearl', 'Чёрная жемчужина', 260, 'orb', ['#2a2440', '#9a86d8'], 'Поглощает свет фонаря.');
 mat('bronze', 'Колокольная бронза', 45, 'bar', ['#8a6a2a', '#f0cf6a'], 'Гудит, если приложить ухо.');
@@ -160,30 +169,30 @@ D.wrong = { w: ['Я даже не знаю, с какой стороны за э
 
 // Враги: drops [предмет, шанс, мин, макс]
 D.enemies = {
-  wolf: { name: 'Серый волк', hp: 42, atk: 7, def: 0, mdef: 0, dex: 7, xp: 9, coin: 1, spr: 'wolf', col: ['#6a727c', '#a8b2bc', '#ffb347'], drops: [['pelt', .4, 1, 2], ['fang', .28, 1, 1]], text: 'Держится стаей и берёт числом.' },
+  wolf: { name: 'Серый волк', hp: 42, atk: 7, def: 0, mdef: 0, dex: 7, xp: 9, coin: 1, spr: 'wolf', col: ['#6a727c', '#a8b2bc', '#ffb347'], drops: [['pelt', .4, 1, 2], ['fang', .28, 1, 1], ['dew', .25, 1, 1]], text: 'Держится стаей и берёт числом.' },
   pup: { name: 'Волк из стаи', like: 'wolf', size: .8, tint: 'rgba(10,14,24,.3)', hp: 24, atk: 5, def: 0, mdef: 0, dex: 8, xp: 6, coin: 1, spr: 'wolf', col: ['#565e68', '#8e98a2', '#ffb347'], drops: [['pelt', .3, 1, 1], ['fang', .2, 1, 1]], text: 'Один слаб. Одни они не ходят.' },
-  tusk: { name: 'Секач', like: 'boar', size: 1.35, tint: 'rgba(40,8,0,.34)', hp: 230, atk: 11, def: 14, mdef: 0, dex: 3, xp: 34, coin: 5, spr: 'boar', col: ['#3e2a22', '#7a5440', '#f0e8d2'], drops: [['pelt', 1, 2, 4], ['fang', .8, 1, 2]], text: 'Шкура в палец толщиной. Мелкие удары в ней вязнут.' },
-  boar: { name: 'Кабан', hp: 62, atk: 6, def: 8, mdef: 0, dex: 3, xp: 10, coin: 1, spr: 'boar', col: ['#6b4636', '#a8785a', '#f0e8d2'], drops: [['pelt', .5, 1, 2], ['fang', .2, 1, 1]], text: 'Толстая шкура, короткая память.' },
-  treant: { name: 'Пенёк', hp: 70, atk: 8, def: 10, mdef: 0, dex: 2, xp: 13, coin: 1, spr: 'stump', col: ['#5d4230', '#9a7350', '#9fd06a'], drops: [['wood', .8, 1, 3], ['fiber', .5, 1, 2], ['amber', .04, 1, 1]], text: 'Когда-то был дубом и очень этим гордится.' },
-  moth: { name: 'Лунная моль', hp: 34, atk: 8, def: 0, mdef: 10, dex: 14, xp: 12, coin: 2, fly: 1, ranged: 1, magic: 1, spr: 'moth', col: ['#7a8ac0', '#d5dcff', '#ffe96b'], drops: [['fiber', .6, 1, 2], ['copper', .35, 1, 2]], text: 'Летает. В ближнем бою не достать.' },
-  mole: { name: 'Рудокоп', hp: 56, atk: 8, def: 6, mdef: 4, dex: 5, xp: 12, coin: 2, spr: 'mole', col: ['#4a3f4a', '#8a7a86', '#f0a070'], drops: [['copper', .75, 1, 3]], text: 'Гоблин с хорошим вкусом на металл.' },
-  hare: { name: 'Лунный заяц', hp: 30, atk: 2, def: 0, mdef: 0, dex: 30, xp: 70, coin: 25, flee: 1, spr: 'hare', col: ['#c9d6f0', '#ffffff', '#ff9ab0'], drops: [['fluff', .35, 1, 1], ['amber', .5, 1, 1]], text: 'Убегает в свой второй ход. Помогают «Чуткий» герой, Заячья лапка и ловкость выше 30.' },
-  oak: { name: 'Старый Шепчун', hp: 420, atk: 19, def: 16, mdef: 6, dex: 6, xp: 170, coin: 60, boss: 1, spr: 'oak', col: ['#4a3a2c', '#8a6a48', '#8fd06a'], skill: S('Топот корней', '', { mul: .9, n: 99, st: ['stun', .4, 1] }), drops: [['amber', 1, 1, 3], ['wood', 1, 8, 16], ['fluff', .06, 1, 1]], text: 'Хозяин бора. Приходит на каждую 10-ю волну.' },
+  tusk: { name: 'Секач', like: 'boar', size: 1.35, tint: 'rgba(40,8,0,.34)', hp: 230, atk: 11, def: 14, mdef: 0, dex: 3, xp: 34, coin: 5, spr: 'boar', col: ['#3e2a22', '#7a5440', '#f0e8d2'], drops: [['pelt', 1, 2, 4], ['fang', .8, 1, 2], ['berry', 1, 2, 4]], text: 'Шкура в палец толщиной. Мелкие удары в ней вязнут.' },
+  boar: { name: 'Кабан', hp: 62, atk: 6, def: 8, mdef: 0, dex: 3, xp: 10, coin: 1, spr: 'boar', col: ['#6b4636', '#a8785a', '#f0e8d2'], drops: [['pelt', .5, 1, 2], ['fang', .2, 1, 1], ['berry', .5, 1, 2], ['plantn', .35, 1, 2]], text: 'Толстая шкура, короткая память.' },
+  treant: { name: 'Пенёк', hp: 70, atk: 8, def: 10, mdef: 0, dex: 2, xp: 13, coin: 1, spr: 'stump', col: ['#5d4230', '#9a7350', '#9fd06a'], drops: [['wood', .8, 1, 3], ['fiber', .5, 1, 2], ['amber', .04, 1, 1], ['bark', .6, 1, 3], ['plantn', .4, 1, 2]], text: 'Когда-то был дубом и очень этим гордится.' },
+  moth: { name: 'Лунная моль', hp: 34, atk: 8, def: 0, mdef: 10, dex: 14, xp: 12, coin: 2, fly: 1, ranged: 1, magic: 1, spr: 'moth', col: ['#7a8ac0', '#d5dcff', '#ffe96b'], drops: [['fiber', .6, 1, 2], ['copper', .35, 1, 2], ['dew', .8, 1, 3]], text: 'Летает. В ближнем бою не достать.' },
+  mole: { name: 'Рудокоп', hp: 56, atk: 8, def: 6, mdef: 4, dex: 5, xp: 12, coin: 2, spr: 'mole', col: ['#4a3f4a', '#8a7a86', '#f0a070'], drops: [['copper', .75, 1, 3], ['coal', .7, 1, 3]], text: 'Гоблин с хорошим вкусом на металл.' },
+  hare: { name: 'Лунный заяц', hp: 30, atk: 2, def: 0, mdef: 0, dex: 30, xp: 70, coin: 25, flee: 1, spr: 'hare', col: ['#c9d6f0', '#ffffff', '#ff9ab0'], drops: [['fluff', .35, 1, 1], ['amber', .5, 1, 1], ['dew', 1, 3, 6]], text: 'Убегает в свой второй ход. Помогают «Чуткий» герой, Заячья лапка и ловкость выше 30.' },
+  oak: { name: 'Старый Шепчун', hp: 420, atk: 19, def: 16, mdef: 6, dex: 6, xp: 170, coin: 60, boss: 1, spr: 'oak', col: ['#4a3a2c', '#8a6a48', '#8fd06a'], skill: S('Топот корней', '', { mul: .9, n: 99, st: ['stun', .4, 1] }), drops: [['amber', 1, 1, 3], ['wood', 1, 8, 16], ['fluff', .06, 1, 1], ['bark', 1, 6, 12], ['plantn', 1, 4, 8]], text: 'Хозяин бора. Приходит на каждую 10-ю волну.' },
 
-  crab: { name: 'Соляной краб', hp: 175, atk: 19, def: 26, mdef: 4, dex: 6, xp: 30, coin: 4, spr: 'crab', col: ['#a85a6a', '#ffb8c4', '#2a1a2e'], drops: [['salt', .7, 1, 3], ['chitin', .3, 1, 2]], text: 'Панцирь держит меч, но не магию.' },
-  beetle: { name: 'Песчаный жук', hp: 150, atk: 22, def: 16, mdef: 12, dex: 10, xp: 31, coin: 4, spr: 'beetle', col: ['#4f4a78', '#9a92d8', '#ffcf5c'], drops: [['chitin', .7, 1, 2], ['salt', .3, 1, 2]], text: 'Копит злость, потом кусает.' },
-  vult: { name: 'Падальщик', hp: 118, atk: 23, def: 4, mdef: 6, dex: 20, xp: 32, coin: 4, fly: 1, spr: 'bird', col: ['#5a3430', '#b86a50', '#ffe0b0'], drops: [['feather', .75, 1, 3]], text: 'Летает. Возьмите лучника или мага.' },
-  raider: { name: 'Налётчик', hp: 160, atk: 24, def: 14, mdef: 10, dex: 14, xp: 36, coin: 10, spr: 'human', look: { c: '#a86a3a', t: '#f0d8a0', head: 'mask', w: 'sword' }, drops: [['iron', .7, 1, 3], ['glass', .025, 1, 1]], text: 'Грабит караваны и носит их железо.' },
-  witch: { name: 'Солевая ведьма', hp: 120, atk: 25, def: 4, mdef: 26, dex: 11, xp: 40, coin: 9, ranged: 1, magic: 1, spr: 'human', look: { c: '#c9788a', t: '#ffe8ee', head: 'hood', w: 'staff', robe: 1 }, skill: S('Сухие губы', '', { mul: 1.5, st: ['silence', 1, 2] }), drops: [['salt', .6, 1, 3], ['glass', .08, 1, 1]], text: 'Лишает речи. Навыки в это время не работают.' },
+  crab: { name: 'Соляной краб', hp: 175, atk: 19, def: 26, mdef: 4, dex: 6, xp: 30, coin: 4, spr: 'crab', col: ['#a85a6a', '#ffb8c4', '#2a1a2e'], drops: [['salt', .7, 1, 3], ['chitin', .3, 1, 2], ['cactus', .2, 1, 1]], text: 'Панцирь держит меч, но не магию.' },
+  beetle: { name: 'Песчаный жук', hp: 150, atk: 22, def: 16, mdef: 12, dex: 10, xp: 31, coin: 4, spr: 'beetle', col: ['#4f4a78', '#9a92d8', '#ffcf5c'], drops: [['chitin', .7, 1, 2], ['salt', .3, 1, 2], ['cactus', .4, 1, 2]], text: 'Копит злость, потом кусает.' },
+  vult: { name: 'Падальщик', hp: 118, atk: 23, def: 4, mdef: 6, dex: 20, xp: 32, coin: 4, fly: 1, spr: 'bird', col: ['#5a3430', '#b86a50', '#ffe0b0'], drops: [['feather', .75, 1, 3], ['papyr', .3, 1, 2]], text: 'Летает. Возьмите лучника или мага.' },
+  raider: { name: 'Налётчик', hp: 160, atk: 24, def: 14, mdef: 10, dex: 14, xp: 36, coin: 10, spr: 'human', look: { c: '#a86a3a', t: '#f0d8a0', head: 'mask', w: 'sword' }, drops: [['iron', .7, 1, 3], ['glass', .025, 1, 1], ['papyr', .5, 1, 2]], text: 'Грабит караваны и носит их железо.' },
+  witch: { name: 'Солевая ведьма', hp: 120, atk: 25, def: 4, mdef: 26, dex: 11, xp: 40, coin: 9, ranged: 1, magic: 1, spr: 'human', look: { c: '#c9788a', t: '#ffe8ee', head: 'hood', w: 'staff', robe: 1 }, skill: S('Сухие губы', '', { mul: 1.5, st: ['silence', 1, 2] }), drops: [['salt', .6, 1, 3], ['glass', .08, 1, 1], ['cactus', .4, 1, 2]], text: 'Лишает речи. Навыки в это время не работают.' },
   ghostd: { name: 'Мираж', hp: 90, atk: 20, def: 0, mdef: 0, dex: 38, xp: 90, coin: 30, spr: 'wisp', col: ['#7a6ab8', '#e8d8ff', '#ffffff'], drops: [['mirage', .22, 1, 1], ['glass', .5, 1, 1]], text: 'Редкий. Почти всегда уклоняется, спасают меткие атаки.' },
-  worm: { name: 'Мать Червей', hp: 1500, atk: 42, def: 24, mdef: 14, dex: 12, xp: 520, coin: 220, boss: 1, spr: 'worm', col: ['#8a4a5a', '#e89aa0', '#fff0d8'], skill: S('Обвал песка', '', { mul: 1.1, n: 99 }), leech: .3, drops: [['glass', 1, 1, 3], ['chitin', 1, 6, 12], ['mirage', .15, 1, 1]], text: 'Лечится, когда кусает. Приходит на каждую 10-ю волну.' },
+  worm: { name: 'Мать Червей', hp: 1500, atk: 42, def: 24, mdef: 14, dex: 12, xp: 520, coin: 220, boss: 1, spr: 'worm', col: ['#8a4a5a', '#e89aa0', '#fff0d8'], skill: S('Обвал песка', '', { mul: 1.1, n: 99 }), leech: .3, drops: [['glass', 1, 1, 3], ['chitin', 1, 6, 12], ['mirage', .15, 1, 1], ['papyr', 1, 4, 8]], text: 'Лечится, когда кусает. Приходит на каждую 10-ю волну.' },
 
-  skel: { name: 'Утопленник', hp: 380, atk: 48, def: 30, mdef: 16, dex: 14, xp: 84, coin: 10, spr: 'human', look: { c: '#4a6a68', t: '#cfe0d0', head: 'skull', w: 'sword' }, drops: [['bone', .7, 1, 3], ['silver', .3, 1, 2]], text: 'Поднимается, когда гаснет свет.' },
-  bat: { name: 'Летучая мышь', hp: 270, atk: 46, def: 10, mdef: 14, dex: 30, xp: 80, coin: 8, fly: 1, leech: .3, spr: 'bat', col: ['#3a2f4a', '#7a6a9a', '#ff6a6a'], drops: [['shroud', .4, 1, 2], ['bone', .4, 1, 2]], text: 'Летает и пьёт кровь.' },
-  wisp: { name: 'Блуждающий огонь', hp: 220, atk: 52, def: 160, mdef: 0, dex: 22, xp: 92, coin: 10, fly: 1, ranged: 1, magic: 1, spr: 'wisp', col: ['#2f8a72', '#8ff5cf', '#ffffff'], onhit: ['burn', .35, 2], drops: [['ecto', .07, 1, 1], ['silver', .35, 1, 2]], text: 'Железо проходит насквозь. Нужна магия.' },
-  mourn: { name: 'Плакальщица', hp: 320, atk: 50, def: 14, mdef: 40, dex: 16, xp: 98, coin: 14, ranged: 1, magic: 1, spr: 'human', look: { c: '#5a6a70', t: '#dfeaea', head: 'hood', w: 'none', robe: 1 }, skill: S('Плач', '', { mul: .8, n: 99, st: ['silence', .5, 1] }), drops: [['shroud', .8, 1, 3], ['ecto', .05, 1, 1]], text: 'Её плач заставляет замолчать.' },
+  skel: { name: 'Утопленник', hp: 380, atk: 48, def: 30, mdef: 16, dex: 14, xp: 84, coin: 10, spr: 'human', look: { c: '#4a6a68', t: '#cfe0d0', head: 'skull', w: 'sword' }, drops: [['bone', .7, 1, 3], ['silver', .3, 1, 2], ['moss', .5, 1, 2]], text: 'Поднимается, когда гаснет свет.' },
+  bat: { name: 'Летучая мышь', hp: 270, atk: 46, def: 10, mdef: 14, dex: 30, xp: 80, coin: 8, fly: 1, leech: .3, spr: 'bat', col: ['#3a2f4a', '#7a6a9a', '#ff6a6a'], drops: [['shroud', .4, 1, 2], ['bone', .4, 1, 2], ['moss', .3, 1, 1]], text: 'Летает и пьёт кровь.' },
+  wisp: { name: 'Блуждающий огонь', hp: 220, atk: 52, def: 160, mdef: 0, dex: 22, xp: 92, coin: 10, fly: 1, ranged: 1, magic: 1, spr: 'wisp', col: ['#2f8a72', '#8ff5cf', '#ffffff'], onhit: ['burn', .35, 2], drops: [['ecto', .07, 1, 1], ['silver', .35, 1, 2], ['wax', .5, 1, 2]], text: 'Железо проходит насквозь. Нужна магия.' },
+  mourn: { name: 'Плакальщица', hp: 320, atk: 50, def: 14, mdef: 40, dex: 16, xp: 98, coin: 14, ranged: 1, magic: 1, spr: 'human', look: { c: '#5a6a70', t: '#dfeaea', head: 'hood', w: 'none', robe: 1 }, skill: S('Плач', '', { mul: .8, n: 99, st: ['silence', .5, 1] }), drops: [['shroud', .8, 1, 3], ['ecto', .05, 1, 1], ['wax', .5, 1, 2]], text: 'Её плач заставляет замолчать.' },
   mimic: { name: 'Сундук с зубами', hp: 520, atk: 64, def: 50, mdef: 20, dex: 8, xp: 230, coin: 160, spr: 'mimic', col: ['#6a4630', '#c79563', '#ffcf5c'], drops: [['pearl', .15, 1, 1], ['silver', 1, 3, 8]], text: 'Редкий. Богатый внутренний мир.' },
-  warden: { name: 'Смотритель склепа', hp: 3900, atk: 84, def: 46, mdef: 34, dex: 18, xp: 1500, coin: 700, boss: 1, spr: 'golem', col: ['#4a5a68', '#94a8b4', '#7df0c5'], skill: S('Каменный кулак', '', { mul: 2, st: ['stun', .8, 1] }), drops: [['pearl', .3, 1, 1], ['ecto', 1, 1, 2], ['silver', 1, 8, 16]], text: 'Приходит на каждую 10-ю волну.' },
+  warden: { name: 'Смотритель склепа', hp: 3900, atk: 84, def: 46, mdef: 34, dex: 18, xp: 1500, coin: 700, boss: 1, spr: 'golem', col: ['#4a5a68', '#94a8b4', '#7df0c5'], skill: S('Каменный кулак', '', { mul: 2, st: ['stun', .8, 1] }), drops: [['pearl', .3, 1, 1], ['ecto', 1, 1, 2], ['silver', 1, 8, 16], ['wax', 1, 6, 12]], text: 'Приходит на каждую 10-ю волну.' },
 
   acol: { name: 'Служка звонницы', hp: 560, atk: 66, def: 34, mdef: 34, dex: 20, xp: 160, coin: 20, spr: 'human', look: { c: '#7a5a2a', t: '#ffe08a', head: 'hood', w: 'staff', robe: 1 }, ranged: 1, magic: 1, drops: [['bronze', .8, 1, 2]], text: 'Качает верёвку, даже когда колокола нет.' },
   gong: { name: 'Гулкий страж', hp: 1000, atk: 72, def: 70, mdef: 26, dex: 10, xp: 240, coin: 40, spr: 'golem', col: ['#8a6a2a', '#f0cf6a', '#ff7a59'], drops: [['bronze', 1, 2, 4]], text: 'Бронзовый и очень громкий.' },
@@ -191,9 +200,9 @@ D.enemies = {
 };
 
 D.zones = {
-  forest: { name: 'Шепчущий бор', size: 4, dark: 0, goal: 30, boss: 'oak', extra: ['pup', 'tusk'], pool: [['wolf', 30], ['boar', 24], ['treant', 20], ['moth', 12], ['mole', 14]], rare: ['hare', .04], forage: ['wood', 'fiber', 'copper'],
+  forest: { name: 'Шепчущий бор', size: 4, dark: 0, goal: 30, boss: 'oak', extra: ['pup', 'tusk'], pool: [['wolf', 30], ['boar', 24], ['treant', 20], ['moth', 12], ['mole', 14]], rare: ['hare', .04], forage: ['wood', 'fiber', 'copper', 'plantn', 'berry', 'dew'],
     letter: 'Мастер, фонарь на башне снова горит. Впервые за девять лет! Значит, люди пойдут на свет, и работы хватит. Начните с бора: дорога заросла, а Шепчун совсем обнаглел. Смотритель Агния.' },
-  salt: { str: 1.18, name: 'Белая пустошь', size: 4, dark: 0, goal: 30, boss: 'worm', pool: [['crab', 24], ['beetle', 24], ['vult', 20], ['raider', 18], ['witch', 14]], rare: ['ghostd', .035], forage: ['salt', 'iron'],
+  salt: { str: 1.18, name: 'Белая пустошь', size: 4, dark: 0, goal: 30, boss: 'worm', pool: [['crab', 24], ['beetle', 24], ['vult', 20], ['raider', 18], ['witch', 14]], rare: ['ghostd', .035], forage: ['salt', 'iron', 'cactus'],
     letter: 'За бором соль до самого неба. Караванщики клянутся, что ночью слышат колокол, хотя ближайшая звонница утонула вместе с городом. Возьмите тех, кто достаёт до птиц. Агния.' },
   crypt: { str: 1.22, name: 'Утонувшие склепы', size: 4, dark: 40, goal: 30, boss: 'warden', pool: [['skel', 30], ['bat', 20], ['wisp', 20], ['mourn', 22]], rare: ['mimic', .05], forage: ['bone', 'silver'],
     letter: 'Мы нашли город. Он под водой только наполовину. Свет внутри гаснет сам, поэтому берите светоносцев, фонари или тех, кому темнота по душе. И не верьте сундукам. Агния.' },
