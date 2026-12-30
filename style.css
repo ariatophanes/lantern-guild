@@ -203,9 +203,9 @@ button.hot .c{background:var(--deep);color:var(--ink);padding:2px 7px;margin-lef
 .squad .pets .pt{width:16px;height:16px;object-fit:contain;image-rendering:pixelated}
 .squad .pets .tw{opacity:.8;filter:hue-rotate(160deg) saturate(.7) brightness(1.2)}
 
-.wide{width:100%}.ncl{flex-wrap:wrap;overflow:visible}.ncl>*+*{margin-left:0}
+.wide{width:100%}.ncl{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;margin-bottom:12px}
 .warn{display:block;color:#ffb98a}
 @media (max-height:700px) and (max-width:700px){main[data-ev=on] #scene{min-height:130px;max-height:140px}}
 .zrow .q{width:36px;height:36px}
 #wait{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#150d08}#wait>div{width:min(80%,340px);display:grid;gap:14px;text-align:center}
-.ncl button{flex:0 0 78px}.ncl span{white-space:normal;overflow:visible;line-height:1.15}
+.ncl button{padding:6px 2px;display:grid;justify-items:center;align-content:start;background:var(--card);box-shadow:none;font-size:13px}.ncl button[aria-pressed=true]{background:var(--ink);color:#2f1d11}.ncl span{line-height:1.15}
