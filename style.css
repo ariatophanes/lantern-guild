@@ -203,7 +203,7 @@ button.hot .c{background:var(--deep);color:var(--ink);padding:2px 7px;margin-lef
 .squad .pets .pt{width:16px;height:16px;object-fit:contain;image-rendering:pixelated}
 .squad .pets .tw{opacity:.8;filter:hue-rotate(160deg) saturate(.7) brightness(1.2)}
 
-.wide{width:100%}.ncl{flex-wrap:wrap;overflow:visible}
+.wide{width:100%}.ncl{flex-wrap:wrap;overflow:visible}.ncl>*+*{margin-left:0}
 .warn{display:block;color:#ffb98a}
 @media (max-height:700px) and (max-width:700px){main[data-ev=on] #scene{min-height:130px;max-height:140px}}
 .zrow .q{width:36px;height:36px}
