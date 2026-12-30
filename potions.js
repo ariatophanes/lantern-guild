@@ -123,14 +123,14 @@ B2('auction', 'Аукцион', 'Раз в сутки одну вещь можн
 B2('barn', 'Амбар', 'В сундуке отряда всё уложено плотнее.', 'материалы в сундуке отряда занимают на четверть меньше места', { base: 1200, k: 2.2, max: 4, pic: 'bbarn', from: ['carts', 1] });
 B2('wardrobe', 'Кладовая вещей', 'Запасной набор висит рядом с походным.', 'второй набор снаряжения у каждого героя', { base: 6000, k: 2, max: 1, pic: 'bwardrobe', from: ['rooms', 1] });
 B2('observ', 'Обсерватория', 'С башни видно, какая погода идёт на отряд.', 'погода видна ещё на одну волну вперёд', { base: 2000, k: 2.3, max: 4, pic: 'bobserv', from: ['beam', 1] });
-B2('squad', 'Плац', 'Сколько героев идут в поход вместе.', '+1 герой в походе, и нанять можно на одного больше', { costs: [50, 1500, 60000, 1500000, 10000000, 45000000, 150000000], max: 7, pic: 'bsquad', from: ['barracks', 1] });
+B2('squad', 'Плац', 'Сколько героев идут в поход вместе.', '+1 герой в походе, и нанять можно на одного больше', { costs: [50, 1500, 15000, 1500000, 30000000, 600000000, 4000000000], max: 7, pic: 'bsquad', from: ['barracks', 1] });
 // Карта гильдии: шесть веток. Сверху главная постройка, под ней до четырёх цепочек, каждая растёт вниз.
 // Линии идут только от постройки к той, что прямо под ней, поэтому не пересекаются.
 const SEC = [
   ['lantern', [['beam', 2], ['glow', 1]], [['watch', 1], ['clock', 2]], [['archive', 3], ['observ', 1]], [['sonnik', 4], ['relic', 2]]],
   ['barracks', [['drill', 2], ['arms', 1]], [['mend', 1], ['chapel', 1]], [['squad', 0], ['raidhq', 3]], [['library', 3], ['mentor', 1]]],
   ['apoth', [['pouch', 1], ['kitchen', 1]], [['camp', 1], ['bath', 1]], [['scout', 2], ['trophy', 1]], [['stable', 1], ['barn', 1]]],
-  ['tavern', [['recruit', 1], ['well', 1]], [['rooms', 2], ['wardrobe', 1]], [['farewell', 2], ['fame', 1]], [['board', 1], ['caravan', 2]]],
+  ['tavern', [['recruit', 0], ['well', 1]], [['rooms', 2], ['wardrobe', 1]], [['farewell', 2], ['fame', 1]], [['board', 1], ['caravan', 2]]],
   ['storage', [['shop', 2], ['clerk', 1]], [['barker', 2], ['auction', 1]], [['scales', 2], ['changer', 2]], [['carts', 1], ['backdoor', 1]]],
   ['forge', [['bench', 1], ['apprentice', 1]], [['queue', 1], ['thrift', 1]], [['bellows', 2], ['temper', 1], ['smelt', 1]], [['kettle', 3], ['script', 1]]],
 ];
@@ -174,4 +174,8 @@ Object.entries({ hp3: { hp2: 1, aloe: 8, salt: 4 }, hp4: { hp3: 1, aloe: 10, fea
   s_veilall: { venom: 5, web: 8, shroud: 8 }, s_storm: { wax: 4, web: 6, feather: 16 }, s_shift: { wax: 5, eyejelly: 4, gilt: 4 }, s_hush: { wax: 6, seal: 4 }, b_dust: { venom: 6, web: 6, gilt: 4 },
   hp10: { hp9: 1, plume: 5, ash: 10, beak: 2 }, hq5: { hq4: 1, halo: 5, plume: 4 }, hr5: { hr4: 1, rum: 6, ink: 8 }, hb5: { hb4: 1, beak: 3, kelp: 8 }, mp9: { mp8: 1, kelp: 8, ink: 8 }, mp10: { mp9: 1, halo: 6, corona: 1, plume: 4 },
   s_exec: { cinder: 8, powder: 8, seal: 4 }, s_tempest: { halo: 4, cinder: 8, powder: 8 }, b_fire3: { b_fire2: 1, powder: 12, rum: 6 } }).forEach(([k, r]) => { D.items[k].rec = r; });
+// расходник стоит не дороже пяти цен своего сырья: варить на продажу не должно быть выгоднее, чем ходить в поход
+for (const d of Object.values(D.items)) if (d.kind === 'use' && d.rec) { const c = Object.entries(d.rec).reduce((a, [m, n]) => a + D.items[m].price * n, 0); if (d.price > c * 5) d.price = Math.round(c * 5 / 100) * 100; }
+// в последних землях второй материал попадался слишком редко
+for (const z of ['grove', 'vault', 'sands', 'edge']) for (const [k] of D.zones[z].pool) for (const x of D.enemies[k].drops) if (['sap', 'glyph', 'tsand', 'gloom'].includes(x[0])) x[1] = Math.min(.45, x[1] * 2);
 if (typeof module !== 'undefined') module.exports = D;

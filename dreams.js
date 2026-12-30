@@ -23,6 +23,11 @@ D.sillyDreams = ['о супе', 'о втором завтраке', 'о сапо
 // Редкость: 0 обычная, 1 необычная, 2 редкая, 3 эпическая, 4 легендарная
 D.rarity = [['Обычная', '#8fa8a0'], ['Необычная', '#7fdc7a'], ['Редкая', '#6fb4ff'], ['Эпическая', '#c88cff'], ['Легендарная', '#ffb63d']];
 const LEG = ['sw4', 'bo4', 'st4', 'da4', 'needle', 'martyr', 'banner', 'metro'];
-D.rar = id => { const d = D.items[id]; if (d.kind === 'mat') return d.quest || d.price >= 200 ? 4 : d.price >= 60 ? 3 : d.price >= 15 ? 2 : d.price >= 7 ? 1 : 0; const b = D.baseId(id);
-  if (LEG.includes(b)) return 4; if (d.rare) return d.tier > 2 ? 4 : 3; if (d.odd) return d.tier > 2 ? 3 : 2; return Math.min(3, d.tier - 1 + (d.tier === 1 && d.fx ? 1 : 0)); };
+D.prize = id => { const d = D.items[id]; if (d.kind === 'mat') return d.quest || d.price >= 200 ? 4 : d.price >= 60 ? 3 : d.price >= 15 ? 2 : d.price >= 7 ? 1 : 0; const b = D.baseId(id);
+  if (LEG.includes(b)) return 4; if (d.rare) return d.tier > 2 ? 4 : 3; if (d.odd) return d.tier > 2 ? 3 : 2; return Math.min(3, d.tier - 1 + (d.tier === 1 && d.fx ? 1 : 0)); }; // насколько вещь жалко: автопродажа такое не предлагает
+// Цвет редкости растёт вместе с землями: эпическое только к концу пути, легендарное из Реликвария и с края света
+D.rar = id => { const d = D.items[id], b = D.baseId(id), t = d.tier || 1; if (/^lg_/.test(b) || b === 'xdawn') return 4;
+  if (d.kind === 'mat') return ['dawn', 'r_sun'].includes(id) ? 4 : d.price >= 1500 ? 3 : d.quest || d.price >= 250 ? 2 : d.price >= 25 ? 1 : 0;
+  if (d.kind !== 'gear') return Math.min(3, Math.floor((t - 1) / 2));
+  if (d.rare) return t < 3 ? 1 : t < 5 ? 2 : 3; const base = t < 2 ? 0 : t < 5 ? 1 : t < 9 ? 2 : 3; return d.odd || LEG.includes(b) ? Math.min(3, base + 1) : base; };
 }

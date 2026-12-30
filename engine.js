@@ -8,7 +8,7 @@ const Game = (() => {
   const bus = []; // сообщения для интерфейса: {k, ...}
   const say = (k, o) => { if (!quiet) bus.push({ k, ...o }); };
   // Что когда появляется. Новичок видит поход, героев, кузню, склад, таверну и заказы; остальное приходит, когда пригодится
-  const GATES = { mix: () => false, quests: s => s.tot.waves >= 6 || s.tot.time >= 120, map: s => s.tot.waves >= 9 || s.tot.time >= 180 || s.tavern.length > 0 && s.heroes.length >= 1 + s.up.barracks + (s.up.squad || 0), shop: s => s.tot.time >= 900 || Object.keys(s.zones).length > 1, dreams: s => s.tot.time >= 1500 };
+  const GATES = { mix: () => false, quests: s => s.tot.waves >= 6 || s.tot.time >= 120, map: s => s.tot.waves >= 9 || s.tot.time >= 180 || s.tavern.length > 0 && s.heroes.length >= slots(), shop: s => s.tot.time >= 900 || Object.keys(s.zones).length > 1, dreams: s => s.tot.time >= 1500 };
   const gate = k => !!s.fl['g_' + k];
   // Чего не хватает для дела: улучшения надетых вещей и новые вещи, которые кому-то из героев подойдут и сделают его сильнее.
   // Только материалы открытых земель и только если хватит одной партии. Возвращает [материал, сколько не хватает]
@@ -32,13 +32,13 @@ const Game = (() => {
     
     if (R() < .45) { const cs = Object.values(D.items).filter(x => x.cursed && x.tier <= tier + 1); const c = pick(cs); l.push({ k: 'item', it: c.id, n: 1, c: Math.round(c.price * 2 * k) }); }
     const r = R() / (1 + up('backdoor') * .25); if (r < .1) l.push({ k: 'item', it: 'revive', n: 1, c: 30000 * tier }); // цена растёт с землями: около десяти часов дохода
-    else if (r < .45) l.push({ k: 'xp', n: 1, c: Math.round(300 * zs.length * zs.length * k) });
+    else if (r < .45 && s.tot.time >= (s.xpT || 0)) l.push({ k: 'xp', n: 1, c: Math.round(300 * zs.length * zs.length * k) });
     while (l.length < 6) { const j = pick(['junk1', 'junk2', 'junk3']); if (l.some(x => x.it === j)) break; l.push({ k: 'item', it: j, n: 1, c: D.items[j].price * 6 }); }
     s.shop = { t: s.tot.time + 300, l, n: ((s.shop || {}).n || 0) + 1, seen: 0 };
   }
   function shopBuy(i) {
     const x = s.shop && s.shop.l[i]; if (!x || x.sold) return false; if (s.coin < x.c) return false;
-    if (x.k === 'item') { if (!add(x.it, x.n)) return false; } else if (x.k === 'xp') s.heroes.forEach(h => learn(h, need(h.lv) * .5));
+    if (x.k === 'item') { if (!add(x.it, x.n)) return false; } else if (x.k === 'xp') { const top = need(8 * Object.keys(s.zones).filter(z => !D.zones[z].raid).length + 4); s.xpT = s.tot.time + 43200; s.heroes.forEach(h => learn(h, Math.min(need(h.lv), top) * .5)); } // учебник учит тому, что гильдия уже повидала, и новый привозят не раньше чем через полдня
     s.coin -= x.c; x.sold = 1; return true;
   }
   function gates() { if (gate('shop') && (!s.shop || s.tot.time >= s.shop.t)) restock(); if (gate('quests') && (!s.rq || s.rq.done) && s.tot.time >= (s.rqT = s.rqT || s.tot.time + 1200)) rqNew(); for (const k in GATES) if (!gate(k) && GATES[k](s)) { s.fl['g_' + k] = 1; say('gate', { g: k }); } }
@@ -60,8 +60,8 @@ const Game = (() => {
     from(q => q.kind === 'good'); if (R() < .75) from(q => q.kind !== 'good'); if (R() < .4) from(() => true);
     return out;
   }
-  const isF = n => /[ая]$/.test(n) && !['Лука', 'Савва', 'Кузьма'].includes(n);
-  const newHero = (e, traits) => { const ln = D.ess[e].line, name = pick(D.names); return { id: s.nid++, name, f: isF(name) ? 1 : 0, ln, start: e, cls: e, laws: [], lv: 1, xp: 0, tr: traits || rollTraits(ln), eq: {}, aim: 'any', ch: pick(Object.keys(D.chars)), ok: {} }; };
+  const isF = n => /[ая]$/.test(n) && !['Лука', 'Савва', 'Кузьма', 'Гаврила', 'Добрыня'].includes(n);
+  const newHero = (e, traits) => { const ln = D.ess[e].line, busy = new Set([...(s && s.heroes || []), ...(s && s.tavern || [])].map(h => h.name)), free = D.names.filter(n => !busy.has(n)), name = pick(free.length ? free : D.names); return { id: s.nid++, name, f: isF(name) ? 1 : 0, ln, start: e, cls: e, laws: [], lv: 1, xp: 0, tr: traits || rollTraits(ln), eq: {}, aim: 'any', ch: pick(Object.keys(D.chars)), ok: {} }; };
   const BASE = D.jobStart;
 
   function fresh() {
@@ -76,7 +76,7 @@ const Game = (() => {
   // Первые товарищи: [элемент, черты, характер, после какой волны, или через сколько секунд]
   const FRIENDS = [['archer', ['swift'], 'dandy', 1, 25], ['cleric', ['kind'], 'lazy', 3, 75], ['mage', [], '', 5, 120], ['thief', ['nimble'], '', 7, 170]];
   function friends(all) {
-    while (s.wel < FRIENDS.length && (all || s.tot.waves >= FRIENDS[s.wel][3] || s.tot.time >= FRIENDS[s.wel][4])) { const [e, tr, ch] = FRIENDS[s.wel++], h = newHero(e, tr); if (ch) h.ch = ch; s.tavern.push(h); say('friend', { name: h.name }); }
+    while (s.wel < FRIENDS.length && (all || s.tot.waves >= FRIENDS[s.wel][3] || s.tot.time >= FRIENDS[s.wel][4])) { const [e, tr, ch] = FRIENDS[s.wel++], h = newHero(e, tr); if (ch) h.ch = ch; h.hold = 1; s.tavern.push(h); say('friend', { name: h.name }); }
   }
   const know = c => { const f = !s.known[c]; s.known[c] = 1; return f; };
   const up = k => s.up[k] || 0;
@@ -125,7 +125,11 @@ const Game = (() => {
   const skillOf = h => { const x = Object.values(h.eq).map(i => D.items[i] && D.items[i].mod).filter(Boolean); return D.skill(cls(h), [...x, ...D.full(h.laws || [])], rank(h)); };
   const cnt = (k, n = 1) => { s.cnt[k] = (s.cnt[k] || 0) + n; };
   const LP = { critbleed: .5, critover: .05, manast: .05, dodgecrit: .08, spread: .1, over: .12, pack: .1, stack: .08, share: .3, repeat: 1, each: 1.2, split: .15, frost: .3, dotleech: .6, reflect: .3, dur: .05, healhit: .25, forever: .15, wardhit: .4, low: .3, guard: .5, twinhit: .8, kin: .3, bounce: .05, stay: .02 }; // примерная ценность свойств
-  const power = h => { const a = stats(h), W = a.L, lw = 1 + Object.keys(W).reduce((q, k) => q + (LP[k] || 0) * W[k], 0) + links(h).on.length * .03; return Math.round((h.trick ? 1.08 : 1) * (a.atk * (1 + a.crit * (a.critMul - 1)) * 3 + a.hp * .5 + a.def + a.mdef) * (1 + a.dodge * .8 + a.regen * 2 + a.leech + (a.mana - 10) * .03 + (a.heal - 1) * .2 + Object.values(h.eq).reduce((q, i) => { const d = D.items[i]; return q + (d && d.mod ? .12 : 0) + (d && d.fx ? .05 + (d.lvl || 1) * .02 : 0); }, 0)) * lw + a.light); };
+  // удар за ход в долях атаки: обычные удары класса и умение, пока копится мана
+  const punch = h => { const c = cls(h), k = c.job ? skillOf(h).c : null, a = stats(h); if (!k) return 1; const v = q => k[q] || 0, T = Math.max(2, Math.ceil((k.cost || 50) / Math.max(4, a.mana)));
+    const area = 1 + v('splash') * .6 + v('pierce') * .3 + v('chain') * .25 + v('link') * .2 + v('pull') * .15, more = 1 + v('echo') * .5 + v('luck') * .6 + v('blink') * .1 + v('mark') * .15 + v('fury') * .25 + v('sunder') * .15 + v('rage') * .2, dot = (v('poison') + v('burn') + v('bleed')) * .5 + v('summon') * .9 + v('pet') * .5 + v('raise') * .4 + v('mend') * .5 + v('mana') * .03;
+    return ((T - 1) * (c.pas.basic ?? 1) + v('shot') * (1 + v('count')) * area * more + dot) / T; };
+  const power = h => { const a = stats(h), W = a.L, lw = 1 + Object.keys(W).reduce((q, k) => q + (LP[k] || 0) * W[k], 0) + links(h).on.length * .03; return Math.round((h.trick ? 1.08 : 1) * (a.atk * (1 + a.crit * (a.critMul - 1)) * 4 * punch(h) + a.hp * .35 + a.def + a.mdef) * (1 + a.dodge * .8 + a.regen * 2 + a.leech + (a.mana - 10) * .03 + (a.heal - 1) * .2 + Object.values(h.eq).reduce((q, i) => { const d = D.items[i]; return q + (d && d.mod ? .12 : 0) + (d && d.fx ? .05 + (d.lvl || 1) * .02 : 0); }, 0)) * lw + a.light); };
   // чужие умения: 'враг:номер'. Изучается после побед, за монеты
   const trickOf = t => { if (!t) return null; const [k, i] = t.split(':'), e = D.enemies[k]; return e && e.skills[+i] || null; };
   const trickNeed = k => D.enemies[k].place ? 1 : D.enemies[k].boss ? 2 : Object.values(D.zones).some(Z => Z.rare && Z.rare[0] === k) ? 5 : 20;
@@ -165,11 +169,12 @@ const Game = (() => {
 
   function send(z, ids) {
     if (D.zones[z].raid && (s.rt || {})[z] > 0) return false; // пройденный рейд закрыт, пока не выйдет срок
-    ids.forEach(id => { const o = where(id); if (o) recall(o, id); });
+    const hurt = {}, from = {}; for (const q of Object.values(s.parties)) for (const x of q.units || []) if (ids.includes(x.id)) hurt[x.id] = x.hp > 0 ? x.hp / x.hpm : .35;
+    ids.forEach(id => { const o = where(id); if (o) { if (o !== z) from[id] = o; recall(o, id); } });
     const old = P(z);
     s.parties[z] = { z, ids: ids.slice(0, psize(z)), wave: old ? done(old) : 0, chest: old ? old.chest : {}, coin: old ? old.coin : 0, buf: old && old.buf, next: old && old.next, rep: {}, repT: 0, log: [], units: [], foes: [], q: [], phase: 'walk', t: 0, dl: WALK }; if (up('kitchen')) { const b = s.parties[z].buf = s.parties[z].buf || {}; b.swift = Math.max(b.swift || 0, up('kitchen') * 2); }
-    if (D.zones[z].raid) s.parties[z].wave = 0;
-    muster(P(z)); log(P(z), 'sys', 'Отряд вышел в путь.');
+    if (D.zones[z].raid) { s.parties[z].wave = 0; s.parties[z].home = from; }
+    muster(P(z)); for (const x of P(z).units) if (hurt[x.id] < 1) x.hp = Math.max(1, Math.round(x.hpm * hurt[x.id])); log(P(z), 'sys', 'Отряд вышел в путь.'); // перестановка не лечит
     ev(P(z), { e: 'reset' });
   }
   const done = p => p.phase === 'fight' ? Math.max(0, p.wave - 1) : p.wave; // незаконченная волна не засчитывается
@@ -190,6 +195,7 @@ const Game = (() => {
   const hero = id => s.heroes.find(h => h.id === id);
   // после смены вещей или уровня обновляет бойца прямо в походе
   function refresh(h) {
+    suitC = {};
     const z = where(h.id); if (!z) return;
     const x = P(z).units.find(q => q.id === h.id); if (!x) return;
     const f = x.hp / x.hpm, n = heroUnit(h, P(z).ids, P(z).buf);
@@ -245,7 +251,8 @@ const Game = (() => {
   }
 
   function order(p) {
-    p.round++;
+    p.round++; if (p.round > 60) for (const x of alive(p.foes)) x.a.atk *= 1.1; // бой не может длиться вечно
+   
     for (const x of p.units) if (x.hp <= 0 && x.rise > 0 && --x.rise === 0 && alive(p.units).length) { x.hp = Math.round(x.hpm * x.L.rebirth); x.st = {}; log(p, 'heal', `${x.name} встаёт.`); ev(p, { e: 'revive', d: x.u, hp: x.hp }); }
     for (const x of alive(p.units)) { let f;
       if (p.round === 10 && (f = fxv(x, 'hourglass'))) { log(p, 'skill', `${x.name}: песок вышел.`); ev(p, { e: 'item', d: x.u, id: f.id }); for (const q of alive(p.foes)) raw(p, x, q, q.hpm * (q.boss ? f.v / 4 : f.v), 'late'); }
@@ -554,7 +561,7 @@ const Game = (() => {
     if (c.veil && !a.L.basilisk) { afflict(p, a, a, 'veil', 2 + (a.L.veildur || 0)); a.st.veil.v = 0; }
     if (c.fury && a.hp > 0) afflict(p, a, a, 'fury', 3 + (a.L.furydur || 0));
     if (c.cleanse) for (const x of alive(p.units)) for (const k in x.st) if (!D.status[k].good && k !== 'veil') cure(p, x, k, 'снято');
-    for (const x of alive(p.units)) { if (c.chill && x.st.sun) cure(p, x, 'sun', 'остыл'); if (c.mend) heal(p, a, x, a.a.atk * c.mend * c.help * a.a.heal, 0, `умение «${k.name}»`); if (c.ward) { x.ward = Math.max(x.ward || 0, Math.round(a.hpm * .07 * c.ward * c.help * (1 + (a.L.wardup || 0)))); if (a.L.wallburst || a.L.voidarch) x.wall = [a.u, x.ward]; ev(p, { e: 'ward', d: x.u, v: x.ward }); } if (c.mana && x !== a) { x.mp = Math.min(50, x.mp + c.mana); ev(p, { e: 'mana', d: x.u, mp: x.mp }); } }
+    for (const x of alive(p.units)) { if (c.chill && x.st.sun) cure(p, x, 'sun', 'остыл'); if (c.mend) heal(p, a, x, a.a.atk * c.mend * c.help * a.a.heal, 0, `умение «${k.name}»`); if (c.ward) { x.ward = Math.max(x.ward || 0, Math.round(a.hpm * .07 * c.ward * c.help * (1 + (a.L.wardup || 0)))); if (a.L.wallburst || a.L.voidarch) x.wall = [a.u, x.ward]; ev(p, { e: 'ward', d: x.u, v: x.ward }); } if (c.mana && x !== a) { x.mp = Math.min(x.cost || 50, x.mp + c.mana); ev(p, { e: 'mana', d: x.u, mp: x.mp }); } }
     if (c.taunt && a.hp > 0) { for (const x of alive(p.foes)) afflict(p, a, x, 'taunt', 2 + (a.L.tauntdur || 0), 0); a.ward = Math.min(a.hpm, (a.ward || 0) + Math.round(a.hpm * .1 * c.taunt * c.help * (1 + (a.L.wardup || 0)))); ev(p, { e: 'ward', d: a.u, v: a.ward }); }
     if (a.hp > 0 && !a.side) { const W = a.L; for (let q = 0; q < (W.castclean || 0); q++) if (!cleanse1(p, a)) break; if (W.castcleanall) alive(p.units).forEach(x => cleanse1(p, x)); if (W.castsap) { const t = pick(alive(p.foes).filter(x => x.mp > 0)); if (t) sap(p, t, W.castsap); }
       if (W.brace) afflict(p, a, a, 'brace', 2); if (W.roar && c.taunt) alive(p.foes).forEach(x => afflict(p, a, x, 'weak', 2)); if (W.dispelall) alive(p.foes).forEach(x => strip(p, a, x));
@@ -643,10 +650,10 @@ const Game = (() => {
       if (!d.minion) { if (by.L.bloodlord) heal(p, by, by, by.hpm, 1, fromLaw(by, 'bloodlord')); if (by.L.direwolf) p.q.unshift(by.u); if (by.L.boneking && !d.boss && by.mob.length < 8) mkPet(p, by, 'ghost', { m: { v: .35 * (1 + (by.L.kin || 0)) } }); } }
     if (d.st.poison && d.st.poison.grow) { const x = pick(alive(p.foes)); if (x && !(x.st.poison && x.st.poison.grow)) { const q = d.st.poison; x.st.poison = { ...q, v: q.v0 || q.v, v0: q.v0 || q.v, t: 3 }; ev(p, { e: 'st', d: x.u, id: 'poison', t: 3 }); } } // призванные враги в счёт убийств не идут
     if (d.minion) return; const e = D.enemies[d.key]; s.kills[d.key] = (s.kills[d.key] || 0) + 1; if (e.boss && p.ids.length === 1) cnt('solo'); if (by && !by.side && by.hp > 0) trig(p, by, 'kill', d);
-    const zb = e.place && D.enemies[D.zones[p.z].boss], deepx = D.zones[p.z].raid ? 1 : 1 + Math.max(0, p.wave - 40) * .02, ex = (zb ? zb.xp * 1.2 : e.xp) * deepx; // за сороковой волной враги крепнут, и опыта за них больше: глубокий поход не медленнее мелкого
+    const zb = e.place && D.enemies[D.zones[p.z].boss], deepx = D.zones[p.z].raid ? 1 : (D.zones[p.z].xpk || 1) + Math.min(100, Math.max(0, p.wave - 40)) * .02, ex = (zb ? zb.xp * 1.2 : e.xp) * deepx; // за сороковой волной враги крепнут, и опыта за них больше: глубокий поход не медленнее мелкого
     const share = ex * (1 + s.up.lantern * .06) / Math.pow(p.ids.length, .75);
     { const hs = p.ids.map(hero).filter(Boolean); p.xg = p.xg || {}; hs.forEach(h => { p.xg[h.id] = (p.xg[h.id] || 0) + learn(h, share * (1 + .15 * hs.filter(x => x !== h && x.tr.includes('mentor')).length)); }); }
-    p.coin += Math.round((zb ? zb.coin * 1.5 : e.coin) * Math.max(1, (p.m || 1) / 1.4) * (.7 + R() * .6) * p.units.reduce((a, x) => a * x.a.coin, 1) * (quiet && p.units.some(x => x.a.moon) ? 1.1 : 1) * (1 + up('fame') * .01 * s.heroes.filter(h => h.lv >= 50).length)) || (e.coin && R() < e.coin ? 1 : 0);
+    p.coin += Math.round((zb ? zb.coin * 1.5 : e.coin) * clamp((p.m || 1) / 1.4, 1, 6) * (.7 + R() * .6) * p.units.reduce((a, x) => a * x.a.coin, 1) * (quiet && p.units.some(x => x.a.moon) ? 1.1 : 1) * (1 + up('fame') * .01 * s.heroes.filter(h => h.lv >= 50).length)) || (e.coin && R() < e.coin ? 1 : 0);
     const jinx = p.units.some(x => x.a.neg && x.a.neg.luck) ? .75 : 1; // невезучий в отряде: добычи меньше
     { const pr = by && !by.side && fxv(by, 'prospector'), pk = pr ? 1 + pr.v : 1; for (const [it, ch, a, b] of e.drops) if (R() < ch * jinx * (D.items[it].kind === 'mat' ? pk : 1) * (D.items[it].price >= 30 ? (1 + Math.max(0, ...p.units.map(x => x.a.finder || 0))) * (e.boss ? 1 + up('trophy') * .1 : 1) : 1)) loot(p, it, ri(a, b)); }
     if (e.boss && R() < .01) loot(p, 'uncurse', 1);
@@ -658,9 +665,9 @@ const Game = (() => {
     if (D.items[it].price >= 30) { log(p, 'loot', `Редкая находка: ${D.items[it].name}`); say('rare', { it }); }
   }
   function learn(h, x) {
-    if (h.lv >= cap(h)) { h.xp = 0; return 0; }
+    if (h.lv >= cap(h)) { const w = h.xp; h.xp = Math.min(need(h.lv), h.xp + x); return h.xp - w; } // у предела опыт копится на один уровень вперёд
     const g = x * TR(h).reduce((a, t) => a * (t.m && t.m.mul && t.m.mul.xp || 1), 1); h.xp += g;
-    while (h.xp >= need(h.lv) && h.lv < cap(h)) { h.xp -= need(h.lv); h.lv++; refresh(h); say('level', { h: h.id }); if (h.lv >= cap(h)) h.xp = 0; }
+    while (h.xp >= need(h.lv) && h.lv < cap(h)) { h.xp -= need(h.lv); h.lv++; refresh(h); say('level', { h: h.id }); if (h.lv >= cap(h)) h.xp = Math.min(h.xp, need(h.lv)); }
     return g; // сколько опыта герой получил на самом деле: для журнала
   }
 
@@ -811,10 +818,11 @@ const Game = (() => {
   // Случаются только там, куда смотрит игрок. Не выбрал вовремя, отряд идёт дальше, а история вернётся в другой раз
   const EVT = 75, GAP = [210, 330], UNIT = { forest: 6, salt: 22, crypt: 70 }, BUFFS = { brave: 6, tough: 6, swift: 6, curse: 4, hardy: 5, nimble: 5, wise: 5, keen: 5, regen: 5, lucky: 5, frail: 4, slow: 4, dull: 4, jinx: 4 };
   const known = o => o.key || o.name, flag = k => k === 'raid' ? s.raidWins > 0 : !!s.fl[k];
-  const canTell = (o, z) => (o.zones === '*' || o.zones === z[0]) && !s.evs[o.id] && (!o.need || flag(o.need)) && (!o.not || !flag(o.not)) && (!o.only || flag(o.only));
+  const TELL = { f: ['forest'], s: ['salt', 'sands'], c: ['crypt'] }, own = (o, z) => o.zones === '*' || (TELL[o.zones] || []).includes(z);
+  const canTell = (o, z) => own(o, z) && !s.evs[o.id] && (!o.need || flag(o.need)) && (!o.not || !flag(o.not)) && (!o.only || flag(o.only));
   function nextStory(z) {
     let l = D.stories.filter(o => canTell(o, z));
-    if (!l.some(o => !o.need)) { for (const o of D.stories) if (!o.need && !o.not && (o.zones === '*' || o.zones === z[0]) && !o.pick.some(x => x.out.some(y => y.startsWith('fl:')))) delete s.evs[o.id]; l = D.stories.filter(o => canTell(o, z)); } // всё рассказано, можно начать сначала
+    if (!l.some(o => !o.need)) { for (const o of D.stories) if (!o.need && !o.not && own(o, z) && !o.pick.some(x => x.out.some(y => y.startsWith('fl:')))) delete s.evs[o.id]; l = D.stories.filter(o => canTell(o, z)); } // всё рассказано, можно начать сначала
     if (s.evLast) l = l.filter(o => o.name !== s.evLast).length ? l.filter(o => o.name !== s.evLast) : l;
     let r = R() * l.reduce((a, o) => a + o.w, 0); return l.find(o => (r -= o.w) < 0) || l[0];
   }
@@ -873,11 +881,12 @@ const Game = (() => {
     if (w === 'coin' && n > 0) { const q = Math.round([0, 4, 11, 30][n] * U * (.85 + R() * .3)); s.coin += q; got.push(['coin', q]); }
     else if (w === 'coin') { const q = Math.min(Math.round(s.coin * .3), Math.round([0, 5, 14, 30][-n] * U)); s.coin -= q; got.push(['coin', -q]); }
     else if (w === 'ess') { const q = Math.round([0, 6, 14, 30][n] * (1 + zi * 1.2)); s.coin += q * 8; got.push(['coin', q * 8]); }
-    else if (w === 'mat' && n > 0) { const l = [...new Set([...Z.forage, ...Z.pool.flatMap(q => D.enemies[q[0]].drops.filter(y => y[1] > .3 && D.items[y[0]].price < 30).map(y => y[0]))])]; for (let i = 0; i < Math.min(n + 1, 3); i++) give(l.splice(ri(0, l.length - 1), 1)[0], ri(3, 5) * (n + 1)); }
+    else if (w === 'mat' && n > 0) { const l = [...new Set([...Z.forage, ...Z.pool.flatMap(q => D.enemies[q[0]].drops.filter(y => y[1] > .3 && D.items[y[0]].price < 30).map(y => y[0]))])]; if (l.length < 3) l.push(...new Set(Z.pool.flatMap(q => D.enemies[q[0]].drops.map(y => y[0])).filter(y => D.items[y].kind === 'mat' && !D.items[y].quest && D.items[y].price < 1000 && !l.includes(y)))); // в дальних землях дешёвых материалов нет: дают местные, но меньше
+      for (let i = 0; i < Math.min(n + 1, 3) && l.length; i++) { const it = l.splice(ri(0, l.length - 1), 1)[0]; give(it, Math.max(1, Math.round(ri(3, 5) * (n + 1) * Math.min(1, 30 / D.items[it].price)))); } }
     else if (w === 'mat') { let q = 0; for (const it in p.chest) if (D.items[it].kind === 'mat' && !D.items[it].quest) { const y = Math.floor(p.chest[it] * [0, .35, .6][-n]); p.chest[it] -= y; q += y; if (!p.chest[it]) delete p.chest[it]; } got.push(['lost', q]); }
     else if (w === 'rare') { const l = { forest: ['amber', 'amber', 'fluff'], salt: ['glass', 'glass', 'mirage'], crypt: ['ecto', 'pearl'] }[p.z] || D.zones[p.z].rares || ['pearl']; give(pick(l), p.z === 'forest' ? ri(1, 2) : 1); }
     else if (w === 'item') give(v, 1);
-    else if (w === 'gear') { const l = Object.values(D.items).filter(d => d.kind === 'gear' && !d.rare && !d.lvl && !d.size && !(D.rar(d.id) > 3) && d.tier <= zi + 1 && d.tier >= zi && s.heroes.some(q => fits(q, d.id))), odd = l.filter(d => d.odd), d = pick(odd.length && R() < .3 ? odd : l); if (d) give(d.id, 1); }
+    else if (w === 'gear') { const l = Object.values(D.items).filter(d => d.kind === 'gear' && !d.rare && !d.lvl && !d.size && !(D.prize(d.id) > 3) && d.tier <= zi + 1 && d.tier >= zi && s.heroes.some(q => fits(q, d.id))), odd = l.filter(d => d.odd), d = pick(odd.length && R() < .3 ? odd : l); if (d) give(d.id, 1); }
     else if (w === 'el') { s.coin += 240; got.push(['coin', 240]); }
     else if (w === 'heal') { const f = [0, .3, .6, 1][n]; p.units.forEach(x => { x.hp = Math.min(x.hpm, Math.round(x.hp + x.hpm * f)); }); got.push(['heal', Math.round(f * 100)]); }
     else if (w === 'hurt') { const f = [0, .2, .4, .65][n]; us.forEach(x => cut(x, f)); got.push(['hurt', Math.round(f * 100)]); }
@@ -897,7 +906,7 @@ const Game = (() => {
   }
   function leave(p) { // дальше в путь: сам или по нажатию
     const t = p.tale; p.tale = null; p.phase = 'walk'; p.t = 0; p.dl = WALK; ev(p, { e: 'left' }); if (!t) return;
-    if (t.res) { s.evT = ri(...GAP); s.evN = 0; } else { s.evN = Math.min(4, (s.evN || 0) + 1); s.evT = GAP[1] * 2 ** s.evN; log(p, 'sys', 'Отряд проходит мимо. Может, ещё встретятся.'); } // не отвечают, значит не до историй: зовём реже
+    if (t.res) { s.evT = ri(...GAP); s.evN = 0; } else { s.evN = Math.min(4, (s.evN || 0) + 1); s.evT = Math.min(900, GAP[1] * 2 ** s.evN); log(p, 'sys', 'Отряд проходит мимо. Может, ещё встретятся.'); } // не отвечают, значит не до историй: зовём реже
     if (p.dead) { p.dead = 0; p.units.forEach(x => { x.hp = 0; }); p.wave = Math.floor(p.wave / 10) * 10; p.phase = 'rest'; p.dl = REST; p.next = null; say('wipe', { z: p.z }); ev(p, { e: 'wipe' }); }
   }
   const go = z => { const p = P(z); if (p && p.phase === 'event') leave(p); };
@@ -908,8 +917,9 @@ const Game = (() => {
     log(p, 'boss', q.win); say('place', { z: p.z, id, win: 1, own: own ? 1 : 0 }); p.phase = 'walk'; ev(p, { e: 'reset' }); return WALK;
   }
 
+  const bank = p => { p.safe = { c: { ...p.chest }, m: p.coin }; }; // привал: всё, что донесли, разгром уже не тронет
   function step(p) {
-    const Z = D.zones[p.z];
+    const Z = D.zones[p.z]; if (!p.safe) bank(p);
     if (p.phase === 'walk') { spawn(p); return .7; }
     if (p.phase === 'event') { leave(p); return WALK; }
     if (p.phase === 'rest') { muster(p); p.phase = 'walk'; ev(p, { e: 'reset' }); return WALK; }
@@ -921,10 +931,11 @@ const Game = (() => {
         for (const m of x.mob) if (petKind(m.k).life === 'beast') { m.hp = Math.min(m.hpm, m.hp + Math.round(m.hpm * .35)); if (h && !seen[m.k]) { seen[m.k] = 1; const b = (h.pets = h.pets || {})[m.k] = h.pets[m.k] || { w: 0 }; b.w++; } } petSync(p, x); });
       const z = s.zones[p.z] = s.zones[p.z] || { best: 0, open: 1 };
       if (p.wave > z.best) { z.best = p.wave; unlock(p.z); }
-      if (Z.raid && p.wave >= Z.goal) { s.raidWins++; (s.rt = s.rt || {})[p.z] = Z.cd; (s.rw = s.rw || {})[p.z] = ((s.rw || {})[p.z] || 0) + 1; log(p, 'boss', `${Z.name}: рейд пройден. Добыча ждёт в сундуке.`); if (s.rw[p.z] === 1) loot(p, 'uncurse', 1); say('raid', { win: 1, z: p.z, first: s.rw[p.z] === 1 }); p.ids = []; p.units = []; p.foes = []; ev(p, { e: 'reset' }); return 1; }
+      if (Z.raid && p.wave >= Z.goal) { s.raidWins++; (s.rt = s.rt || {})[p.z] = Z.cd; (s.rw = s.rw || {})[p.z] = ((s.rw || {})[p.z] || 0) + 1; log(p, 'boss', `${Z.name}: рейд пройден. Добыча ждёт в сундуке.`); if (s.rw[p.z] === 1) loot(p, 'uncurse', 1); say('raid', { win: 1, z: p.z, first: s.rw[p.z] === 1 }); homeward(p); p.ids = []; p.units = []; p.foes = []; ev(p, { e: 'reset' }); return 1; }
       const keep = p.units.some(x => x.hp > 0 && x.L.saint); alive(p.units).forEach(x => { x.st = {}; x.ward = keep ? Math.round((x.ward || 0) / 2) : 0; x.hp = Math.min(x.hpm, x.hp + Math.round(x.hpm * (.22 + up('mend') * .04))); });
       p.units.forEach(x => { if (x.hp <= 0) { x.hp = Math.round(x.hpm * (.35 + up('chapel') * .1)); x.mp = 0; x.st = {}; } });
       for (const it of Z.forage) if (R() < .22) loot(p, it, ri(1, 2));
+      if (p.wave % 10 === 0) bank(p);
       p.phase = 'walk'; const told = meet(p); if (!told) event(p); ev(p, { e: 'win' }); return told ? 1e9 : d + WALK * Math.pow(.9, up('stable'));
     }
     if (!alive(p.units).length) {
@@ -932,37 +943,42 @@ const Game = (() => {
         Object.assign(p, { place: '', wave: w, phase: 'rest', foes: [], fields: [] }); ev(p, { e: 'wipe' }); return REST; }
       if (Z.raid && (p.tries || 0) < up('raidhq')) { p.tries = (p.tries || 0) + 1; p.units.forEach(x => { x.hp = Math.round(x.hpm * .5); x.mp = 0; x.st = {}; x.mob = []; }); log(p, 'boss', `Отряд собирается и идёт снова. Попыток осталось: ${up('raidhq') - p.tries}.`); ev(p, { e: 'sync' }); return d; }
       if (bagSpend(p.z, 'revive')) { p.units.forEach(x => { x.hp = x.hpm; x.st = {}; }); log(p, 'boss', 'Свиток возрождения сгорает. Отряд встаёт.'); say('revive', { z: p.z }); ev(p, { e: 'sync' }); return d; }
-      let lost = 0, lc = 0; if (!Z.raid) { for (const k in p.chest) { const n = Math.ceil(p.chest[k] / 2); lost += n; if (!(p.chest[k] -= n)) delete p.chest[k]; } lc = Math.ceil(p.coin / 2); p.coin -= lc; p.buf = p.buf || {}; p.buf.hurt = Math.max(1, 5 - up('bath')); } // разгром стоит дорого: половина несобранного и ранения
-      log(p, 'boss', Z.raid ? `Отряд отступает: ${Z.name}.` : `Отряд разбит и отступает к привалу. Брошена половина добычи. Герои ранены, волн: ${Math.max(1, 5 - up('bath'))}. Счёт волн: ${Math.floor((p.wave - 1) / 10) * 10}.`);
-      say('wipe', { z: p.z, lost, coin: lc });
-      if (Z.raid) { p.ids = []; p.units = []; p.foes = []; p.wave = 0; ev(p, { e: 'reset' }); if (!Object.keys(p.chest).length && !p.coin) delete s.parties[p.z]; return 1; }
+      let lost = 0, lc = 0; if (!Z.raid) { const sf = p.safe || { c: {}, m: 0 }; for (const k in p.chest) { const n = Math.ceil(Math.max(0, p.chest[k] - (sf.c[k] || 0)) / 2); lost += n; if (!(p.chest[k] -= n)) delete p.chest[k]; } lc = Math.ceil(Math.max(0, p.coin - sf.m) / 2); p.coin -= lc; bank(p); p.buf = p.buf || {}; p.buf.hurt = Math.max(1, 5 - up('bath')); } // разгром стоит половину того, что собрано после привала, и ранения. Донесённое до привала в сохранности
+      log(p, 'boss', Z.raid ? `Отряд отступает: ${Z.name}.` : `Отряд разбит и отступает к привалу. Брошена половина добытого после привала. Герои ранены, волн: ${Math.max(1, 5 - up('bath'))}. Счёт волн: ${Math.floor((p.wave - 1) / 10) * 10}.`);
+      if (lost || lc) { const f = (s.fell = s.fell || {})[p.z] = (s.fell || {})[p.z] || { n: 0, c: 0 }; f.n += lost; f.c += lc; } // потери видны в походе, пока игрок не заберёт добычу
+      s.zones[p.z].wipes = (s.zones[p.z].wipes || 0) + 1; say('wipe', { z: p.z, lost, coin: lc });
+      if (Z.raid) { homeward(p); p.ids = []; p.units = []; p.foes = []; p.wave = 0; ev(p, { e: 'reset' }); if (!Object.keys(p.chest).length && !p.coin) delete s.parties[p.z]; return 1; }
       p.wave = Math.floor((p.wave - 1) / 10) * 10; p.phase = 'rest'; p.foes = []; ev(p, { e: 'wipe' }); return REST * 3;
     }
     return d;
   }
+  // после рейда герои сами возвращаются в земли, откуда их позвали, если там осталось место
+  function homeward(p) { const by = {}; for (const id of p.ids) { const z = (p.home || {})[id]; if (z && s.zones[z] && hero(id)) (by[z] = by[z] || []).push(id); } p.home = null; const ids = p.ids; p.ids = []; p.units = []; for (const z in by) { const on = P(z) ? P(z).ids : [], l = [...on, ...by[z]].slice(0, psize(z)); if (l.length > on.length) send(z, l); } return ids; }
   function unlock(z) {
     const main = D.zoneOrder.filter(k => !D.zones[k].raid), n = main[main.indexOf(z) + 1], best = (s.zones[z] || {}).best || 0, open = k => { if (!k || s.zones[k]) return; s.zones[k] = { best: 0, open: 1 }; s.letters.push(k); say('unlock', { z: k }); };
     if (!D.zones[z].raid && best >= D.zones[z].goal) open(n); for (const k of D.zoneOrder) if (D.zones[k].raid && D.zones[k].from === z && best >= (D.zones[k].at || 40)) open(k);
   }
 
   // ---------- штаб ----------
-  const upCost = k => D.up[k].costs ? D.up[k].costs[up(k)] || 1e12 : Math.round(D.up[k].base * Math.pow(D.up[k].k, up(k)));
+  const CHEAP = new Set(['storage', 'carts', 'clerk', 'tavern', 'shop']); // склад и рынок нужны каждому, их цена растёт обычным шагом
+  const upCost = k => D.up[k].costs ? D.up[k].costs[up(k)] || 1e12 : Math.round(D.up[k].base * Math.pow(D.up[k].k, up(k)) * (CHEAP.has(k) ? 1 : Math.pow(2.5, Math.max(0, up(k) - 1))));
   const psize = z => Math.min(8, 1 + (s.up.squad || 0) + (D.zones[z].raid ? 1 : 0)); // мест в составе: одно на старте, плац добавляет по одному, в рейд идёт на одного больше
-  const slots = () => 1 + s.up.barracks + (s.up.squad || 0), /* место в отряде всегда даёт и место в гильдии: иначе ставить туда некого */ tavCap = () => 2 + s.up.tavern, tavTime = () => 420 * Math.pow(.85, s.up.tavern);
+  const slots = () => 1 + D.beds(s.up.barracks) + (s.up.squad || 0), /* место в отряде всегда даёт и место в гильдии: иначе ставить туда некого */ tavCap = () => 2 + s.up.tavern, tavTime = () => 420 * Math.pow(.85, s.up.tavern);
   const invCap = () => 25 + s.up.storage * 5, benches = () => 2 + s.up.bench + Math.min(up('apprentice'), s.jobs.filter(j => j.up).length), craftSpeed = () => 1 + s.up.forge * .15;
   const upOpen = k => { const f = D.up[k].from; return !f || up(f[0]) >= f[1] && upOpen(f[0]) || up(k) > 0; };
   // постройка идёт по таймеру: чем дороже уровень, тем дольше. Разные постройки строятся одновременно
   const buildTime = k => Math.min(43200, Math.round(30 * Math.pow(upCost(k) / 50, .45))), building = k => (s.builds || {})[k] || null;
   function upgrade(k) { const c = upCost(k); if (s.coin < c || up(k) >= D.up[k].max || !upOpen(k) || building(k)) return false; const t = buildTime(k); s.coin -= c; (s.builds = s.builds || {})[k] = { left: t, tot: t }; return true; }
   function built(k) { s.up[k] = up(k) + 1; if (k === 'drill' || k === 'arms') s.heroes.forEach(refresh); say('built', { up: k }); }
-  function pickClass(id) { if (!D.jobChain.includes(id) || D.jobOpen(id, s) || !D.jobPicks(s)) return false; (s.cls = s.cls || []).push(id); const h = newHero(id); h.lv = 1 + up('rooms') + up('mentor') * 2; s.tavern.unshift(h); if (s.tavern.length > tavCap()) s.tavern.pop(); return true; } // класс выбирает игрок: под ту землю, где застрял
+  function pickClass(id) { if (!D.jobChain.includes(id) || D.jobOpen(id, s) || !D.jobPicks(s)) return false; (s.cls = s.cls || []).push(id); const h = newHero(id); h.lv = 1 + up('rooms') + up('mentor') * 2; h.hold = 1; h.paid = 1; s.tavern.unshift(h); crowd(); return true; } // за знакомство уже заплачено: первый герой класса идёт в гильдию даром
+  function crowd() { while (s.tavern.length > tavCap()) { const i = s.tavern.findIndex(h => !h.hold); if (i < 0) return; s.tavern.splice(i, 1); } } // лишние гости уходят, но тот, кого позвали, ждёт найма // класс выбирает игрок: под ту землю, где застрял
   function tickBuilds(dt) { for (const k in s.builds || {}) { const b = s.builds[k]; b.left -= dt; if (b.left <= 0) { delete s.builds[k]; built(k); } } }
   function join(id) { // новый герой сразу идёт в отряд, где есть место
     const z = D.zoneOrder.filter(k => s.parties[k] && !D.zones[k].raid).reverse().find(k => P(k).ids.length && P(k).ids.length < psize(k)); if (!z) return ''; send(z, [...P(z).ids, id]); s.teams[z] = P(z).ids.slice(); return z;
   }
   // Цена найма: чем больше гильдия, тем дороже. Хорошие черты и редкий класс поднимают цену, плохие сбивают
-  function hireCost(h) { const q = (h.tr || []).reduce((a, t) => a + ({ good: .25, bad: -.15, mixed: .08 }[D.traits[t].kind] || 0), 1) + (h.lv - 1) * .1; return Math.max(5, Math.round(15 * Math.pow(s.heroes.length, 1.5) * Math.max(.5, q) * (D.jobs[h.cls] ? D.jobs[h.cls].hire : 1) / 5) * 5); }
-  function recruit(i) { if (s.heroes.length >= slots()) return false; const c = s.tavern[i] && hireCost(s.tavern[i]); if (!s.tavern[i] || s.coin < c) return false; s.coin -= c; const h = s.tavern.splice(i, 1)[0]; if (!h) return false; s.heroes.push(h); know(h.cls); return h; }
+  function hireCost(h) { if (h.paid) return 0; const q = (h.tr || []).reduce((a, t) => a + ({ good: .25, bad: -.15, mixed: .08 }[D.traits[t].kind] || 0), 1) + (h.lv - 1) * .1; return Math.max(5, Math.round(15 * Math.pow(s.heroes.length, 1.5) * Math.max(.5, q) * (D.jobs[h.cls] ? D.jobs[h.cls].hire : 1) / 5) * 5); }
+  function recruit(i) { if (s.heroes.length >= slots()) return false; const c = s.tavern[i] && hireCost(s.tavern[i]); if (!s.tavern[i] || s.coin < c) return false; s.coin -= c; const h = s.tavern.splice(i, 1)[0]; if (!h) return false; delete h.hold; delete h.paid; s.heroes.push(h); know(h.cls); return h; }
   // отпустить героя: койка свободна, но в дорогу ему дают денег, и чем он опытнее, тем больше
   const leaveCost = h => Math.round(20 * h.lv * h.lv * (1 - up('farewell') * .15));
   // Плавильня, Аукцион, Кладовая вещей, Обсерватория
@@ -979,14 +995,14 @@ const Game = (() => {
     const lots = l.map(([m, n]) => s.shop.l.findIndex(x => x.k === 'item' && x.it === m && !x.sold && x.n >= n)); return lots.includes(-1) ? null : { l, lots, c: lots.reduce((a, i) => a + s.shop.l[i].c, 0) }; }
   function buyMats(rec, extra = 0) { const q = lackMat(rec); if (!q || !q.l.length || s.coin < q.c + extra) return false; s.coin -= q.c; q.lots.forEach(i => { const x = s.shop.l[i]; add(x.it, x.n, 1); x.sold = 1; }); return true; }
   // дерево класса: узел на 5, 10 и 15 уровнях. Вершина стоит ресурс класса. Выбор навсегда
-  const nodeCost = h => { const k = [0, 0, 1, 4, 12, 40][(h.laws || []).length], m = D.jobs[h.cls].mat; return k ? [m[0], m[1] * k] : null; }; // с тридцатого уровня каждая ступень стоит ресурс класса, и чем выше, тем больше
+  const nodeCost = h => { const k = [0, 0, 1, 3, 8, 20][(h.laws || []).length], m = D.jobs[h.cls].mat; return k ? [m[0], m[1] * k] : null; }; // с тридцатого уровня каждая ступень стоит ресурс класса, и чем выше, тем больше
   const canNode = h => !!D.jobs[h.cls] && (h.laws || []).length < 6 && h.lv >= CAPS[(h.laws || []).length + 1];
   const nodeReady = h => { if (!canNode(h)) return false; const c = nodeCost(h); return !c || has(c[0]) >= c[1]; }; // можно выбрать прямо сейчас: и уровень есть, и ресурс вершины
   // свиток сброса: вербовщик продаёт его всё дороже. Цена в золотых
   const RESET = [25, 50, 150, 300, 500, 800, 1200, 1800, 2500, 3500, 5000, 7000, 10000], resetCost = () => RESET[Math.min(RESET.length - 1, s.cnt.rst || 0)] * 10000;
   function buyReset() { const c = resetCost(); if (!up('recruit') || s.coin < c) return false; add('reset', 1, 1); s.coin -= c; cnt('rst'); return true; }
   function useReset(id) { const h = hero(id); if (!h || !(h.laws || []).length || !take('reset', 1)) return false; h.laws = []; h.xp = 0; delete h.foe; refresh(h); noteLinks(h); return true; }
-  function learnNode(id, n) { const h = hero(id); if (!h || !canNode(h) || !D.nextNodes(h).some(x => x.id === n)) return false; const c = nodeCost(h); if (c && !take(c[0], c[1])) return false; h.laws = [...(h.laws || []), n]; h.xp = 0; cnt('node'); refresh(h); noteLinks(h); say('promo', { h: id }); return true; }
+  function learnNode(id, n) { const h = hero(id); if (!h || !canNode(h) || !D.nextNodes(h).some(x => x.id === n)) return false; const c = nodeCost(h); if (c && !take(c[0], c[1])) return false; h.laws = [...(h.laws || []), n]; learn(h, 0); cnt('node'); refresh(h); noteLinks(h); say('promo', { h: id }); return true; }
 
   // ---------- сумка отряда: расходники, которые мастер применяет сам ----------
   const stackN = () => 1 + up('pouch'), bagCap = () => up('apoth'), bagOf = z => { s.bags = s.bags || {}; const b = s.bags[z] = s.bags[z] || []; while (b.length < bagCap()) b.push(null); return b; };
@@ -1046,8 +1062,8 @@ const Game = (() => {
   // уязвимости: открываются ударом нужного вида или после 30 побед
   const soft = k => { const e = D.enemies[k], all = (s.kills[k] || 0) >= 30, f = l => l.map(x => [x, all || !!(s.soft[k] || {})[x]]); return { weak: f(e.weak), hard: f(e.hard) }; };
   // склад: force кладёт вещь даже в полный склад, чтобы ничего не терялось
-  const has = it => s.inv[it] || 0, used = () => Object.keys(s.inv).length;
-  function add(it, n, force) { if (!s.inv[it] && used() >= invCap() && !force) return false; s.inv[it] = has(it) + n; s.seen[D.baseId(it)] = 1; return true; }
+  const has = it => s.inv[it] || 0, used = () => Object.keys(s.inv).filter(i => D.items[i].kind !== 'mat').length; // у материалов своя полка, место занимают вещи и расходники
+  function add(it, n, force) { if (!s.inv[it] && !force && D.items[it].kind !== 'mat' && used() >= invCap()) return false; s.inv[it] = has(it) + n; s.seen[D.baseId(it)] = 1; return true; }
   function take(it, n) { if (has(it) < n) return false; s.inv[it] -= n; if (!s.inv[it]) delete s.inv[it]; return true; }
   const SLOTS = ['h', 'w', 'a', 'n', 'o', 'b'];
   const cursed = it => !!(it && D.items[D.baseId(it)].cursed && !(s.clean || {})[D.baseId(it)]), stuck = (h, k) => cursed(h.eq[k]) && !h.tr.includes('charmed'), mute = h => stats(h).neg.int;
@@ -1064,7 +1080,10 @@ const Game = (() => {
   function equip(h, it, force, to) { if (!fits(h, it)) return false; const k = spot(h, it, to); if (stuck(h, k)) return false; if (!force && whim(h, it) || !take(it, 1)) return false; if (h.eq[k]) add(h.eq[k], 1, 1); h.eq[k] = it; refresh(h); noteLinks(h); return true; }
   // насколько герой станет сильнее, если наденет вещь
   function gain(h, it, to) { const k = spot(h, it, to); if (cursed(it) || stuck(h, k)) return 0; const o = h.eq[k], was = power(h); h.eq[k] = it; const v = power(h) - was; if (o) h.eq[k] = o; else delete h.eq[k]; return v; }
-  const suits = it => s.heroes.filter(h => fits(h, it)).map(h => ({ h, v: at(h, it) ? 0 : gain(h, it), no: whim(h, it) })).sort((a, b) => b.v - a.v);
+  // кому вещь подойдёт: считается долго, поэтому ответ живёт полторы секунды или пока кто-то из героев не изменился
+  let suitC = {}, suitT = 0;
+  const suits = it => { const t = Date.now(); if (t - suitT > 1500 || t < suitT) { suitC = {}; suitT = t; } return suitC[it] = suitC[it] || suits1(it); };
+  const suits1 = it => s.heroes.filter(h => fits(h, it)).map(h => ({ h, v: at(h, it) ? 0 : gain(h, it), no: whim(h, it) })).sort((a, b) => b.v - a.v);
   function unequip(h, k, silent) { if (!h.eq[k] || stuck(h, k)) return; add(h.eq[k], 1, 1); delete h.eq[k]; if (!silent) refresh(h); }
   function equipBest(h) { // возвращает, сколько вещей сменилось и от чего герой отказался
     let n = 0; const no = [];
@@ -1080,7 +1099,7 @@ const Game = (() => {
   function canUpg(it) { const u = D.upg(it); return !!u && (s.jobs.filter(j => j.up).length < up('apprentice') || s.jobs.length < benches()) && s.coin >= u.coin && Object.keys(u.mats).every(m => has(m) >= u.mats[m]); }
   function giveBack(j, it) { const h = j.hero && hero(j.hero), sl = h && j.sl && kind(h, j.sl) === D.items[it].slot ? j.sl : D.items[it].slot; if (h && fits(h, it) && (!h.eq[sl] || D.items[it].cursed)) { if (h.eq[sl]) add(h.eq[sl], 1, 1); h.eq[sl] = it; h.ok[D.baseId(it)] = 1; refresh(h); return true; } add(it, 1, 1); return false; }
   function improve(it, h) {
-    const u = D.upg(it); const sl = h ? at(h, it) : ''; if (!u || !canUpg(it) || !(h ? sl : has(it))) return false; s.coin -= u.coin; const kept = {}; for (const m in u.mats) { if (D.items[m].price >= 30 && R() < up('temper') * .1) kept[m] = 1; else take(m, u.mats[m]); }
+    const u = D.upg(it); const sl = h ? at(h, it) : ''; if (!u || !canUpg(it) || !(h ? sl : has(it))) return false; s.coin -= u.coin; const kept = {}; for (const m in u.mats) take(m, u.mats[m]);
     if (h) { delete h.eq[sl]; refresh(h); } else take(it, 1); const t = upgTime(it); s.jobs.push({ it: u.to, left: t, tot: t, up: it, hero: h ? h.id : 0, sl, kept }); return u.to;
   }
   function saveSet(k) { s.sets[k] = s.heroes.map(h => [h.id, { ...h.eq }]); }
@@ -1098,9 +1117,9 @@ const Game = (() => {
   function market(dt) { if (!(s.mkt || []).length) { s.mktT = 0; return; } s.mktT = (s.mktT || 0) + dt; const T = mktTime(); while (s.mktT >= T && s.mkt.length) { s.mktT -= T; const l = s.mkt.shift(), c = worth(l.it, l.n); s.coin += c; s.tot.sold += l.n; say('sold', { it: l.it, n: l.n, c }); } if (!s.mkt.length) s.mktT = 0; }
   const worth = (it, n) => Math.round(n * D.items[it].price * (1 + up('shop') * .05 + up('scales') * .03));
   function collect(z) {
-    let got = {}, left = 0, coin = 0;
+    let got = {}, left = 0, coin = 0; if (z) { if (s.fell) delete s.fell[z]; } else s.fell = {};
     for (const k of z ? [z] : Object.keys(s.parties)) {
-      const p = P(k); if (!p) continue; coin += p.coin; s.coin += p.coin; p.coin = 0;
+      const p = P(k); if (!p) continue; coin += p.coin; s.coin += p.coin; p.coin = 0; p.safe = null;
       for (const it in p.chest) {
         const n = p.chest[it];
         if (it in s.auto && !has(it) && s.auto[it] === 0) { s.coin += worth(it, n); coin += worth(it, n); s.tot.sold += n; delete p.chest[it]; got[it] = (got[it] || 0) + n; }
@@ -1112,7 +1131,8 @@ const Game = (() => {
   }
   const jobTime = it => { const d = D.items[it]; return d.time / (d.kind === 'use' ? (d.group === 'scroll' ? 1 + up('script') * .3 : 1 + up('kettle')) : 1 + up('bellows') * .1); }; // у снаряжения, зелий и свитков свои ускорители
   const canCraft = it => { const r = D.items[it].rec; return !!r && !(/^lg_/.test(it) && !up('relic')) && Object.keys(r).every(m => has(m) >= r[m]); };
-  const pay = it => { if (R() < up('thrift') * .05) return 1; const r = D.items[it].rec; for (const m in r) take(m, r[m]); return 0; }; // 1, если материалы не потрачены
+  const pay = it => { const r = D.items[it].rec; for (const m in r) take(m, r[m]); return 0; };
+  const spareMats = it => { if (R() < up('thrift') * .05) { const r = D.items[it].rec; for (const m in r) add(m, r[m], 1); } }; // бережливость срабатывает, когда вещь готова: отменой её не выпросить
   const QN = [1, 5, 10, 50, 0], queues = () => QN.slice(0, 1 + up('queue')); // сколько штук подряд можно заказать, 0 значит без конца
   function craft(it, n) {
     n = n === true ? 0 : +n || (n === 0 ? 0 : 1); if (!queues().includes(n)) n = 1;
@@ -1127,8 +1147,8 @@ const Game = (() => {
       while (q > 0 && guard++ < 3000) {
         if (j.wait) { if (!canCraft(j.it)) break; j.free = pay(j.it); j.wait = 0; j.left = jobTime(j.it); }
         if (j.left > q) { j.left -= q; break; }
-        if (j.up) { const on = giveBack(j, j.it); cnt('upg'); say('upg', { it: j.it, hero: hero(j.hero) ? j.hero : 0, on }); s.jobs.splice(i, 1); break; }
-        q -= j.left; add(j.it, 1, 1); s.tot.crafts++; fin.push(j.it);
+        if (j.up) { const um = D.upg(j.up).mats; for (const m in um) if (!(j.kept && j.kept[m]) && D.items[m].price >= 30 && R() < up('temper') * .1) add(m, um[m], 1); const on = giveBack(j, j.it); cnt('upg'); say('upg', { it: j.it, hero: hero(j.hero) ? j.hero : 0, on }); s.jobs.splice(i, 1); break; }
+        q -= j.left; add(j.it, 1, 1); if (!j.free) spareMats(j.it); s.tot.crafts++; fin.push(j.it);
         if (j.it in s.auto) autosell();
         if (j.auto || --j.n > 0) { j.wait = 1; j.left = 0; } else { s.jobs.splice(i, 1); break; }
       }
@@ -1155,9 +1175,11 @@ const Game = (() => {
   }
   function claim(id) { const q = D.quests.find(x => x.id === id); if (!q || s.qd[id] || !questOpen(q) || !questDone(q)) return false; for (const m in q.pay) take(m, q.pay[m]); s.qd[id] = 1; s.coin += q.give.coin || 0; if (q.give.item) add(q.give.item[0], q.give.item[1], 1); if (q.rep && s.rq) { s.rq.done = 1; s.rqT = s.tot.time + 7200 + 1800 * D.zoneOrder.filter(k => !D.zones[k].raid).indexOf(q.zone); } openQuests(); return q; }
   // лучший состав: перебирает сочетания и учитывает, кто с кем ладит
+  // урон без живучести и живучесть без урона стоят мало: отряд сильнее, когда есть и то и другое
+  const mix = hs => { let d = 0, e = 0; for (const h of hs) { const a = stats(h); d += a.atk * punch(h) * 4; e += a.hp * .35 + a.def + a.mdef; } return Math.pow(d, .65) * Math.pow(e, .35) / (d + e); };
   function bestTeam(z) {
     const n = psize(z), rank = l => l.map(h => [h, power(h)]).sort((a, b) => b[1] - a[1]), free = rank(s.heroes.filter(h => { const w = where(h.id); return !w || w === z; })), l = [...free, ...(free.length < n ? rank(s.heroes.filter(h => { const w = where(h.id); return w && w !== z; })).slice(0, n - free.length) : [])].slice(0, 10); let best = [], bv = -1; // свободных не хватает на все места: добираем сильнейших из других земель
-    const go = (i, t) => { if (t.length === n || i === l.length) { const hs = t.map(x => x[0]), v = t.reduce((a, [h, pw]) => a + pw * (1 + mood(h, hs.filter(q => q !== h)).v * .04), 0) * (hs.some(h => cls(h).pas.mend) ? 1.15 : 1); if (v > bv) { bv = v; best = hs; } return; } go(i + 1, [...t, l[i]]); if (l.length - i - 1 + t.length >= n) go(i + 1, t); };
+    const go = (i, t) => { if (t.length === n || i === l.length) { const hs = t.map(x => x[0]), v = t.reduce((a, [h, pw]) => a + pw * (1 + mood(h, hs.filter(q => q !== h)).v * .04), 0) * mix(hs) * (hs.some(h => cls(h).pas.mend) ? 1.15 : 1); if (v > bv) { bv = v; best = hs; } return; } go(i + 1, [...t, l[i]]); if (l.length - i - 1 + t.length >= n) go(i + 1, t); };
     go(0, []); return best.map(h => h.id);
   }
   const claimable = () => D.quests.filter(q => !s.qd[q.id] && questOpen(q) && questDone(q));
@@ -1175,23 +1197,25 @@ const Game = (() => {
     if (up('library')) for (const h of s.heroes) if (!where(h.id) && h.lv < cap(h)) learn(h, need(h.lv) * dt * up('library') / 144000); // дома читают: уровень за сорок часов на первом уровне Библиотеки
     for (const k in s.rt || {}) s.rt[k] = Math.max(0, s.rt[k] - dt); for (const h of s.heroes) if (h.petd) for (const k in h.petd) { h.petd[k] = h.petd[k].map(t => Math.min(t, tameTime(h)) - dt).filter(t => t > 0); if (!h.petd[k].length) delete h.petd[k]; } s.ordT = Math.max(0, s.ordT - dt);
     market(dt); friends(); openQuests();
-    if (!s.lock) { s.tavT += dt; const T = tavTime(); while (s.tavT >= T) { s.tavT -= T; const rare = (s.cls || []).filter(e => D.jobs[e]), h = newHero(rare.length && R() < .3 ? (R() < .5 ? rare[rare.length - 1] : pick(rare)) : pick(BASE)); h.lv = 1 + up('rooms') + up('mentor') * 2; s.tavern.push(h); if (s.tavern.length > tavCap()) s.tavern.shift(); say('guest', {}); } }
+    if (!s.lock) { s.tavT += dt; const T = tavTime(); while (s.tavT >= T) { s.tavT -= T; const rare = (s.cls || []).filter(e => D.jobs[e]), h = newHero(rare.length && R() < .3 ? (R() < .5 ? rare[rare.length - 1] : pick(rare)) : pick(BASE)); h.lv = 1 + up('rooms') + up('mentor') * 2; s.tavern.push(h); crowd(); say('guest', {}); } }
     tickJobs(dt); tickBuilds(dt);
   }
   const awayCap = () => (12 + up('beam') * 2 + up('watch')) * 3600;
   function offline(sec) {
     sec = Math.min(sec, awayCap()); quiet = true;
-    const b = { waves: s.tot.waves, crafts: s.tot.crafts, lv: s.heroes.reduce((a, h) => a + h.lv, 0) }, zn = Object.keys(s.zones).length;
+    const b = { waves: s.tot.waves, crafts: s.tot.crafts, lv: s.heroes.reduce((a, h) => a + h.lv, 0), w: Object.fromEntries(Object.keys(s.zones).map(z => [z, s.zones[z].wipes || 0])) }, zn = Object.keys(s.zones).length;
     for (let t = 0; t < sec; t += 30) tick(Math.min(30, sec - t), 1 + up('clock') * .25);
     quiet = false;
-    return { sec, waves: s.tot.waves - b.waves, crafts: s.tot.crafts - b.crafts, lv: s.heroes.reduce((a, h) => a + h.lv, 0) - b.lv, zone: Object.keys(s.zones).length > zn };
+    return { sec, waves: s.tot.waves - b.waves, crafts: s.tot.crafts - b.crafts, lv: s.heroes.reduce((a, h) => a + h.lv, 0) - b.lv, fell: Object.keys(s.zones).filter(z => (s.zones[z].wipes || 0) > (b.w[z] || 0)).map(z => [z, s.zones[z].wipes - (b.w[z] || 0)]), zone: Object.keys(s.zones).length > zn };
   }
+  // долгая отлучка считается частями, чтобы экран не замирал
+  function offlineBy(sec, ms) { let left = Math.min(sec, awayCap()); const r = { sec: left, waves: 0, crafts: 0, lv: 0, fell: [], zone: false }, tot = left; return () => { const t0 = Date.now(); while (left > 0 && Date.now() - t0 < ms) { const q = offline(Math.min(120, left)); left -= q.sec; r.waves += q.waves; r.crafts += q.crafts; r.lv += q.lv; r.zone = r.zone || q.zone; for (const [z, n] of q.fell) { const f = r.fell.find(x => x[0] === z); if (f) f[1] += n; else r.fell.push([z, n]); } } return { done: left <= 0, part: 1 - left / tot, r }; }; }
   function save() { // бой не сохраняется, волна начнётся заново
-    return JSON.stringify({ ...s, t: Date.now(), parties: Object.fromEntries(Object.entries(s.parties).map(([z, p]) => [z, { z, ids: p.ids, wave: done(p), chest: p.chest, coin: p.coin, rep: p.rep, repT: p.repT, buf: p.buf, omen: p.omen, next: p.next }])) });
+    return JSON.stringify({ ...s, t: Date.now(), parties: Object.fromEntries(Object.entries(s.parties).map(([z, p]) => [z, { z, ids: p.ids, wave: done(p), chest: p.chest, coin: p.coin, rep: p.rep, repT: p.repT, buf: p.buf, omen: p.omen, next: p.next, tries: p.tries, home: p.home }])) });
   }
   function load(txt) {
     const o = JSON.parse(txt); if (!o || o.v !== 1 || !Array.isArray(o.heroes) || !o.up) throw new Error('bad save');
-    if (o.g !== 2 || o.heroes.some(h => !D.jobs[h.cls])) return fresh(); // сохранения до классов не переносятся
+    if (o.g !== 2 || o.heroes.some(h => !D.jobs[h.cls])) throw new Error('old save'); // сохранения до классов не переносятся, но и текущую игру не стирают
     const old = s, base = JSON.parse(JSON.stringify(fresh()));
     try {
       s = { ...base, ...o, wel: o.wel ?? FRIENDS.length, opt: { ...base.opt, ...o.opt }, up: { ...base.up, ...o.up }, tot: { ...base.tot, ...o.tot } };
@@ -1217,6 +1241,6 @@ const Game = (() => {
     return s;
   }
   const unit = u => { for (const z in s.parties) { const p = s.parties[z], x = p && [...(p.units || []), ...(p.foes || [])].find(q => q.u === u); if (x) return x; } return null; };
-  return { posOf, queues, leaveCost, upgTime, buildTime, building, setSworn, petKind, bond, hsize, resize, jobTime, stackN, bagCap, bagOf, bagPut, bagTake, bagTargets, useBag, unsell, mktCap, mktTime, mktFree, nodeCost, canNode, nodeReady, learnNode, pickClass, surrender, gate, title, hireCost, cursed, stuck, scrapOf, scrap, aucWait, auction, swapSet, forecast, mute, uncurse, shopBuy, lackMat, buyMats, charge, story, choices, choose, go, tell, owner, get s() { return s; }, bus, unit, fresh, load, save, tick, offline, stats, power, cls, line, cap, need, promoCost, send, recall, where, canUpg, improve, mood, spark, mates, bestTeam, skillOf, claim, claimable, questOpen, questVal, openQuests, trickOf, trickNeed, trickCost, canTrick, learnTrick, rank, laws, links, traitsOf, cap4: CAPS, soft, SLOTS, gain, suits, whim, loves, persuade, bribe, temper, hero, party, dark, alive, refresh, upCost, upgrade, upOpen, worth, awayCap, slots, tavCap, tavTime, invCap, benches, craftSpeed, recruit, join, friends, dismiss, has, used, take, add, psize, kitDiff, kitLoad, resetCost, buyReset, useReset, fits, kind, at, spot, equip, unequip, equipBest, saveSet, loadSet, sell, autosell, collect, canCraft, craft, cancel, orderPay, deliver, swapOrder, chestCap: () => CHEST + up('carts') * 200, setWatch: z => watch = z, setQuiet: q => quiet = q };
+  return { posOf, queues, leaveCost, upgTime, buildTime, building, setSworn, petKind, bond, hsize, resize, jobTime, stackN, bagCap, bagOf, bagPut, bagTake, bagTargets, useBag, unsell, mktCap, mktTime, mktFree, nodeCost, canNode, nodeReady, learnNode, pickClass, surrender, gate, title, hireCost, cursed, stuck, scrapOf, scrap, aucWait, auction, swapSet, forecast, mute, uncurse, shopBuy, lackMat, buyMats, charge, story, choices, choose, go, tell, owner, get s() { return s; }, bus, unit, fresh, load, save, tick, offline, offlineBy, stats, power, cls, line, cap, need, promoCost, send, recall, where, canUpg, improve, mood, spark, mates, bestTeam, skillOf, claim, claimable, questOpen, questVal, openQuests, trickOf, trickNeed, trickCost, canTrick, learnTrick, rank, laws, links, traitsOf, cap4: CAPS, soft, SLOTS, gain, suits, whim, loves, persuade, bribe, temper, hero, party, dark, alive, refresh, upCost, upgrade, upOpen, worth, awayCap, slots, tavCap, tavTime, invCap, benches, craftSpeed, recruit, join, friends, dismiss, has, used, take, add, psize, kitDiff, kitLoad, resetCost, buyReset, useReset, fits, kind, at, spot, equip, unequip, equipBest, saveSet, loadSet, sell, autosell, collect, canCraft, craft, cancel, orderPay, deliver, swapOrder, chestCap: () => CHEST + up('carts') * 200, setWatch: z => watch = z, setQuiet: q => quiet = q };
 })();
 if (typeof module !== 'undefined') module.exports = Game;
